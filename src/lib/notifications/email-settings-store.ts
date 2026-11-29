@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { EmailNotificationConfig } from "./email-service";
 
 const DEFAULT_SETTINGS: EmailNotificationConfig = {
@@ -23,19 +24,47 @@ if (!g.__qpLastDigestSentAt) {
 const store = g.__qpEmailSettingsStore;
 const digestCooldowns = g.__qpLastDigestSentAt;
 
-export function getSessionSettingsKey(session: { projectRef?: string | null; projectName?: string | null } | null | undefined): string {
-  return session?.projectRef || session?.projectName || "default_user";
+/**
+ * Produces a strictly isolated workspace key per Supabase project or Postgres DB.
+ * Never falls back to a shared global key so users/orgs cannot see each other's emails.
+ */
+export function getSessionSettingsKey(
+  session: {
+    mode?: string | null;
+    projectRef?: string | null;
+    projectName?: string | null;
+    dbUrl?: string | null;
+  } | null | undefined
+): string {
+  if (!session) return "";
+  if (session.projectRef && session.projectRef.trim()) {
+    return `sb_${session.projectRef.trim()}`;
+  }
+  if (session.dbUrl && session.dbUrl.trim()) {
+    const hash = createHash("sha256").update(session.dbUrl.trim()).digest("hex").slice(0, 16);
+    return `pg_${hash}`;
+  }
+  if (session.projectName && session.projectName.trim()) {
+    return `proj_${session.projectName.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_")}`;
+  }
+  return "";
 }
 
 export function getEmailNotificationSettings(key: string): EmailNotificationConfig {
-  return store.get(key) || store.get("default_user") || { ...DEFAULT_SETTINGS };
+  if (!key) {
+    return { ...DEFAULT_SETTINGS };
+  }
+  return store.get(key) || { ...DEFAULT_SETTINGS };
 }
 
-export function saveEmailNotificationSettings(key: string, settings: EmailNotificationConfig): EmailNotificationConfig {
-  store.set(key, settings);
-  if (settings.recipientEmail) {
-    store.set("default_user", settings);
+export function saveEmailNotificationSettings(
+  key: string,
+  settings: EmailNotificationConfig
+): EmailNotificationConfig {
+  if (!key) {
+    return settings;
   }
+  store.set(key, settings);
   return settings;
 }
 

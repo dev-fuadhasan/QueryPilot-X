@@ -76,6 +76,15 @@ const SENSITIVE_PATTERNS: Record<string, { weight: number; category: string }> =
   is_active: { weight: 20, category: "Workflow & State" },
   deleted_at: { weight: 30, category: "Data Lifecycle" },
   is_deleted: { weight: 30, category: "Data Lifecycle" },
+
+  // Important Identity & Account Information
+  email: { weight: 35, category: "Identity & Account Info" },
+  phone: { weight: 35, category: "Identity & Account Info" },
+  mobile: { weight: 35, category: "Identity & Account Info" },
+  bank: { weight: 40, category: "Financial Identity" },
+  iban: { weight: 40, category: "Financial Identity" },
+  card: { weight: 40, category: "Financial Identity" },
+  owner: { weight: 35, category: "Ownership & Control" },
 };
 
 /**
@@ -170,9 +179,11 @@ export function evaluateChangeRisk(
       rawScore += 45;
     }
 
-    // Relative percentage magnitude surge
+    // Relative percentage magnitude surge or sharp drop
     if (numOld !== 0) {
       const pctChange = Math.abs((numNew - numOld) / numOld) * 100;
+      const dropPct = numOld > 0 && numNew < numOld ? ((numOld - numNew) / numOld) * 100 : 0;
+
       if (pctChange >= 500) {
         factors.push({
           factor: "Extreme Magnitude Spike (>500%)",
@@ -180,9 +191,16 @@ export function evaluateChangeRisk(
           description: `Value surged or dropped by ${Math.round(pctChange)}% (from ${numOld} to ${numNew}).`,
         });
         rawScore += 40;
-      } else if (pctChange >= 200) {
+      } else if (dropPct >= 70) {
         factors.push({
-          factor: "Substantial Magnitude Jump (>200%)",
+          factor: "Severe Value Drop (>=70%)",
+          weight: 35,
+          description: `Value dropped sharply by ${Math.round(dropPct)}% (from ${numOld} to ${numNew}).`,
+        });
+        rawScore += 35;
+      } else if (pctChange >= 150) {
+        factors.push({
+          factor: "Substantial Magnitude Jump (>=150%)",
           weight: 25,
           description: `Value shifted by ${Math.round(pctChange)}% (from ${numOld} to ${numNew}).`,
         });

@@ -23,6 +23,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
+      workspaceKey: key,
       settings: existing,
       hasApiKey: Boolean(process.env.RESEND_API_KEY),
     });
@@ -42,6 +43,9 @@ export async function POST(request: NextRequest) {
     const action = body.action || "test";
 
     if (action === "save-settings") {
+      if (!key) {
+        return NextResponse.json({ success: false, error: "No active workspace session." }, { status: 401 });
+      }
       const newSettings: EmailNotificationConfig = {
         recipientEmail: String(body.recipientEmail || "").trim(),
         fraudAlertsEnabled: Boolean(body.fraudAlertsEnabled),
@@ -50,7 +54,7 @@ export async function POST(request: NextRequest) {
       };
 
       saveEmailNotificationSettings(key, newSettings);
-      return NextResponse.json({ success: true, settings: newSettings });
+      return NextResponse.json({ success: true, workspaceKey: key, settings: newSettings });
     }
 
     if (action === "test") {
