@@ -37,6 +37,7 @@ const SNAPSHOT_KEY_PREFIX = "qp_table_snapshot_v3";
 const HISTORY_KEY_PREFIX = "qp_change_notifications_v3";
 const SEEN_HASHES_KEY_PREFIX = "qp_seen_hashes_v3";
 const EMAIL_SETTINGS_KEY_PREFIX = "qp_email_settings_v2";
+const AUTO_DIGEST_KEY_PREFIX = "qp_auto_digest_v1";
 
 /**
  * Generates a stable, deterministic change hash for any value transition.
@@ -122,7 +123,14 @@ export default function FraudDetectionDashboard() {
   } | null>(null);
   const workspaceKeyRef = useRef<string>("");
   const [sendingDigest, setSendingDigest] = useState(false);
+  const [autoDigestEnabled, setAutoDigestEnabled] = useState(false);
+  const autoDigestEnabledRef = useRef(false);
+  const lastAutoDigestAtRef = useRef<number>(0);
   const dispatchedEmailKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    autoDigestEnabledRef.current = autoDigestEnabled;
+  }, [autoDigestEnabled]);
 
   const scopedKey = useCallback((prefix: string) => {
     return workspaceKeyRef.current ? `${prefix}_${workspaceKeyRef.current}` : "";
@@ -448,6 +456,7 @@ export default function FraudDetectionDashboard() {
               dispatchEligibleAlertEmails(fresh);
 
               const combined = [...fresh, ...prev];
+              dispatchAutoDigestIfEnabled(combined, newTables.length);
               const histKey = scopedKey(HISTORY_KEY_PREFIX);
               const hashKey = scopedKey(SEEN_HASHES_KEY_PREFIX);
               if (histKey && hashKey) {
@@ -481,6 +490,86 @@ export default function FraudDetectionDashboard() {
     },
     []
   );
+
+  const dispatchAutoDigestIfEnabled = useCallback(
+    (items: ChangeNotification[], tablesCount: number) => {
+      if (!autoDigestEnabledRef.current) return;
+      const activeSettings = getActiveEmailSettings();
+      if (!activeSettings?.recipientEmail) return;
+
+      const now = Date.now();
+      if (now - lastAutoDigestAtRef.current < 5 * 60 * 1000) {
+        return;
+      }
+      lastAutoDigestAtRef.current = now;
+
+      const highRiskCount = items.filter((n) => {
+        const sev = n.riskSeverity || n.riskAssessment?.severity;
+        return sev === "CRITICAL" || sev === "HIGH";
+      }).length;
+
+      const topFindings = items.slice(0, 3).map(
+        (n) => `[${n.riskSeverity || "INFO"}] ${n.tableName}.${n.columnName} (#${n.recordId}): ${n.reason}`
+      );
+
+      void fetch("/api/notifications/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "daily-digest",
+          recipientEmail: activeSettings.recipientEmail,
+          summary: {
+            projectName: "QueryPilot-X Workspace",
+            date: new Date().toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            }),
+            metricsAnalyzed: Math.max(tablesCount, 1),
+            anomaliesFound: highRiskCount,
+            topFindings:
+              topFindings.length > 0
+                ? topFindings
+                : ["All monitored tables and records are operating within normal baselines."],
+          },
+        }),
+      })
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success) {
+            setNewAlertNotice(`📧 Auto Digest sent to ${activeSettings.recipientEmail}`);
+            setTimeout(() => setNewAlertNotice(null), 5000);
+          }
+        })
+        .catch(() => {});
+    },
+    [getActiveEmailSettings]
+  );
+
+  const toggleAutoDigest = () => {
+    const next = !autoDigestEnabled;
+    setAutoDigestEnabled(next);
+    autoDigestEnabledRef.current = next;
+    const key = scopedKey(AUTO_DIGEST_KEY_PREFIX);
+    if (key) {
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Ignored
+      }
+    }
+    if (next) {
+      const activeSettings = getActiveEmailSettings();
+      if (!activeSettings?.recipientEmail) {
+        setNewAlertNotice("ℹ️ Auto Digest enabled — set your email in Profile Settings to receive digests.");
+        setTimeout(() => setNewAlertNotice(null), 5000);
+      } else {
+        setNewAlertNotice(`✅ Auto Digest ON — summaries will auto-send to ${activeSettings.recipientEmail}`);
+        setTimeout(() => setNewAlertNotice(null), 5000);
+        dispatchAutoDigestIfEnabled(notifications, monitoredTables.length);
+      }
+    }
+  };
 
   // Bootstrap workspace isolation + email settings BEFORE initial snapshot check
   useEffect(() => {
@@ -559,6 +648,13 @@ export default function FraudDetectionDashboard() {
             const storedSnapshot = localStorage.getItem(`${SNAPSHOT_KEY_PREFIX}_${wk}`);
             if (storedSnapshot) {
               snapshotRef.current = JSON.parse(storedSnapshot);
+            }
+
+            const storedAutoDigest = localStorage.getItem(`${AUTO_DIGEST_KEY_PREFIX}_${wk}`);
+            if (storedAutoDigest && !cancelled) {
+              const parsedAuto = JSON.parse(storedAutoDigest) === true;
+              setAutoDigestEnabled(parsedAuto);
+              autoDigestEnabledRef.current = parsedAuto;
             }
           } catch {
             // Ignored
@@ -886,16 +982,42 @@ export default function FraudDetectionDashboard() {
             <Cloud size={14} style={{ color: "#2563eb" }} /> Cloud Archives
           </button>
 
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={handleSendDailyDigest}
-            disabled={sendingDigest}
-            title="Send Daily Analysis & Fraud Digest to your configured client email"
-          >
-            <Mail size={14} style={{ color: "#0ea5e9" }} />
-            {sendingDigest ? "Sending..." : "Send Digest"}
-          </button>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleSendDailyDigest}
+              disabled={sendingDigest}
+              title="Send Daily Analysis & Fraud Digest to your configured client email"
+            >
+              <Mail size={14} style={{ color: "#0ea5e9" }} />
+              {sendingDigest ? "Sending..." : "Send Digest"}
+            </button>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={toggleAutoDigest}
+              style={{
+                background: autoDigestEnabled ? "#ecfdf5" : "#f8fafc",
+                borderColor: autoDigestEnabled ? "#86efac" : "#cbd5e1",
+                color: autoDigestEnabled ? "#15803d" : "#475569",
+                fontWeight: 600,
+              }}
+              title="When ON, Daily Digest emails are sent automatically without clicking Send Digest"
+            >
+              <span
+                style={{
+                  width: "8px",
+                  height: "8px",
+                  borderRadius: "50%",
+                  background: autoDigestEnabled ? "#22c55e" : "#94a3b8",
+                  display: "inline-block",
+                }}
+              />
+              Auto: {autoDigestEnabled ? "ON" : "OFF"}
+            </button>
+          </div>
 
           <button
             type="button"
