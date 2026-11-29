@@ -33,10 +33,10 @@ import IncidentForensicModal from "./IncidentForensicModal";
 import CloudArchivesModal from "./CloudArchivesModal";
 import SimulationStudioModal from "./SimulationStudioModal";
 
-const SNAPSHOT_KEY = "qp_table_snapshot_v2";
-const HISTORY_KEY = "qp_change_notifications_v2";
-const SEEN_HASHES_KEY = "qp_seen_hashes_v2";
-const EMAIL_SETTINGS_STORAGE_KEY = "qp_email_notification_settings_v1";
+const SNAPSHOT_KEY_PREFIX = "qp_table_snapshot_v3";
+const HISTORY_KEY_PREFIX = "qp_change_notifications_v3";
+const SEEN_HASHES_KEY_PREFIX = "qp_seen_hashes_v3";
+const EMAIL_SETTINGS_KEY_PREFIX = "qp_email_settings_v2";
 
 /**
  * Generates a stable, deterministic change hash for any value transition.
@@ -120,8 +120,13 @@ export default function FraudDetectionDashboard() {
     dailyAnalysisEnabled?: boolean;
     minSeverity: string;
   } | null>(null);
+  const workspaceKeyRef = useRef<string>("");
   const [sendingDigest, setSendingDigest] = useState(false);
   const dispatchedEmailKeysRef = useRef<Set<string>>(new Set());
+
+  const scopedKey = useCallback((prefix: string) => {
+    return workspaceKeyRef.current ? `${prefix}_${workspaceKeyRef.current}` : "";
+  }, []);
 
   useEffect(() => {
     emailSettingsRef.current = emailSettings;
@@ -131,8 +136,10 @@ export default function FraudDetectionDashboard() {
     if (emailSettingsRef.current?.recipientEmail) {
       return emailSettingsRef.current;
     }
+    const emailStorageKey = scopedKey(EMAIL_SETTINGS_KEY_PREFIX);
+    if (!emailStorageKey) return emailSettingsRef.current;
     try {
-      const cached = localStorage.getItem(EMAIL_SETTINGS_STORAGE_KEY);
+      const cached = localStorage.getItem(emailStorageKey);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed?.recipientEmail) {
@@ -149,7 +156,7 @@ export default function FraudDetectionDashboard() {
       // Ignored
     }
     return emailSettingsRef.current;
-  }, []);
+  }, [scopedKey]);
 
   const dispatchEligibleAlertEmails = useCallback(
     (incidents: ChangeNotification[]): number => {
@@ -210,102 +217,22 @@ export default function FraudDetectionDashboard() {
     }
   }, []);
 
-  // Load existing notifications and seen hashes from localStorage on mount
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(HISTORY_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored) as ChangeNotification[];
-        if (Array.isArray(parsed)) {
-          const enriched = parsed.map((item) => {
-            if (!item.riskAssessment) {
-              const assessment = evaluateChangeRisk(
-                item.tableName,
-                item.columnName,
-                item.oldValue,
-                item.newValue,
-                item.timestamp
-              );
-              return {
-                ...item,
-                riskScore: assessment.score,
-                riskSeverity: assessment.severity,
-                riskAssessment: assessment,
-              };
-            }
-            return item;
-          });
-          setNotifications(enriched);
-          enriched.forEach((item) => {
-            if (item.id) seenHashesRef.current.add(item.id);
-          });
-        }
-      }
-
-      const storedHashes = localStorage.getItem(SEEN_HASHES_KEY);
-      if (storedHashes) {
-        const parsedHashes = JSON.parse(storedHashes);
-        if (Array.isArray(parsedHashes)) {
-          parsedHashes.forEach((h) => seenHashesRef.current.add(h));
-        }
-      }
-
-      const storedSnapshot = localStorage.getItem(SNAPSHOT_KEY);
-      if (storedSnapshot) {
-        snapshotRef.current = JSON.parse(storedSnapshot);
-      }
-
-      // Load active email notification preferences (with localStorage fallback for serverless cold starts)
-      fetch("/api/notifications/email", { cache: "no-store" })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.settings?.recipientEmail) {
-            setEmailSettings(data.settings);
-            emailSettingsRef.current = data.settings;
-            try {
-              localStorage.setItem(EMAIL_SETTINGS_STORAGE_KEY, JSON.stringify(data.settings));
-            } catch {
-              // Ignored
-            }
-          } else {
-            try {
-              const cached = localStorage.getItem(EMAIL_SETTINGS_STORAGE_KEY);
-              if (cached) {
-                const parsed = JSON.parse(cached);
-                if (parsed?.recipientEmail) {
-                  setEmailSettings(parsed);
-                  emailSettingsRef.current = parsed;
-                  void fetch("/api/notifications/email", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ action: "save-settings", ...parsed }),
-                  }).catch(() => {});
-                }
-              }
-            } catch {
-              // Ignored
-            }
-          }
-        })
-        .catch(() => {});
-    } catch {
-      // Ignored
-    }
-  }, []);
-
-  // Save notifications & seen hashes safely
+  // Save notifications & seen hashes safely (scoped per workspace)
   const persistNotifications = useCallback((items: ChangeNotification[]) => {
     setNotifications(items);
+    const histKey = scopedKey(HISTORY_KEY_PREFIX);
+    const hashKey = scopedKey(SEEN_HASHES_KEY_PREFIX);
+    if (!histKey || !hashKey) return;
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 500)));
+      localStorage.setItem(histKey, JSON.stringify(items.slice(0, 500)));
       localStorage.setItem(
-        SEEN_HASHES_KEY,
+        hashKey,
         JSON.stringify(Array.from(seenHashesRef.current).slice(-1000))
       );
     } catch {
       // Ignored
     }
-  }, []);
+  }, [scopedKey]);
 
   // Core Snapshot & Idempotent Diffing Engine
   const checkForChanges = useCallback(
@@ -494,12 +421,15 @@ export default function FraudDetectionDashboard() {
           }
         }
 
-        // Update baseline snapshot ref and localStorage
+        // Update baseline snapshot ref and scoped localStorage
         snapshotRef.current = currentSnapshot;
-        try {
-          localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(currentSnapshot));
-        } catch {
-          // Ignored
+        const snapKey = scopedKey(SNAPSHOT_KEY_PREFIX);
+        if (snapKey) {
+          try {
+            localStorage.setItem(snapKey, JSON.stringify(currentSnapshot));
+          } catch {
+            // Ignored
+          }
         }
 
         // Prepend new changes if any fresh ones were found
@@ -518,14 +448,18 @@ export default function FraudDetectionDashboard() {
               dispatchEligibleAlertEmails(fresh);
 
               const combined = [...fresh, ...prev];
-              try {
-                localStorage.setItem(HISTORY_KEY, JSON.stringify(combined.slice(0, 500)));
-                localStorage.setItem(
-                  SEEN_HASHES_KEY,
-                  JSON.stringify(Array.from(seenHashesRef.current).slice(-1000))
-                );
-              } catch {
-                // Ignored
+              const histKey = scopedKey(HISTORY_KEY_PREFIX);
+              const hashKey = scopedKey(SEEN_HASHES_KEY_PREFIX);
+              if (histKey && hashKey) {
+                try {
+                  localStorage.setItem(histKey, JSON.stringify(combined.slice(0, 500)));
+                  localStorage.setItem(
+                    hashKey,
+                    JSON.stringify(Array.from(seenHashesRef.current).slice(-1000))
+                  );
+                } catch {
+                  // Ignored
+                }
               }
               return combined;
             }
@@ -548,10 +482,101 @@ export default function FraudDetectionDashboard() {
     []
   );
 
-  // Initial check on mount
+  // Bootstrap workspace isolation + email settings BEFORE initial snapshot check
   useEffect(() => {
-    setLoading(true);
-    void checkForChanges(true);
+    let cancelled = false;
+
+    async function bootstrapWorkspace() {
+      setLoading(true);
+      try {
+        localStorage.removeItem("qp_email_notification_settings_v1");
+      } catch {
+        // Ignored
+      }
+
+      try {
+        const res = await fetch("/api/notifications/email", { cache: "no-store" });
+        const data = await res.json();
+        const wk = String(data?.workspaceKey || "");
+        workspaceKeyRef.current = wk;
+
+        const emailStorageKey = wk ? `${EMAIL_SETTINGS_KEY_PREFIX}_${wk}` : "";
+        if (data?.settings?.recipientEmail) {
+          if (!cancelled) {
+            setEmailSettings(data.settings);
+            emailSettingsRef.current = data.settings;
+          }
+          if (emailStorageKey) {
+            try {
+              localStorage.setItem(emailStorageKey, JSON.stringify(data.settings));
+            } catch {
+              // Ignored
+            }
+          }
+        } else if (emailStorageKey) {
+          try {
+            const cached = localStorage.getItem(emailStorageKey);
+            if (cached) {
+              const parsed = JSON.parse(cached);
+              if (parsed?.recipientEmail) {
+                if (!cancelled) {
+                  setEmailSettings(parsed);
+                  emailSettingsRef.current = parsed;
+                }
+                void fetch("/api/notifications/email", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "save-settings", ...parsed }),
+                }).catch(() => {});
+              }
+            }
+          } catch {
+            // Ignored
+          }
+        }
+
+        if (wk) {
+          try {
+            const stored = localStorage.getItem(`${HISTORY_KEY_PREFIX}_${wk}`);
+            if (stored && !cancelled) {
+              const parsed = JSON.parse(stored) as ChangeNotification[];
+              if (Array.isArray(parsed)) {
+                setNotifications(parsed);
+                parsed.forEach((item) => {
+                  if (item.id) seenHashesRef.current.add(item.id);
+                });
+              }
+            }
+
+            const storedHashes = localStorage.getItem(`${SEEN_HASHES_KEY_PREFIX}_${wk}`);
+            if (storedHashes) {
+              const parsedHashes = JSON.parse(storedHashes);
+              if (Array.isArray(parsedHashes)) {
+                parsedHashes.forEach((h) => seenHashesRef.current.add(h));
+              }
+            }
+
+            const storedSnapshot = localStorage.getItem(`${SNAPSHOT_KEY_PREFIX}_${wk}`);
+            if (storedSnapshot) {
+              snapshotRef.current = JSON.parse(storedSnapshot);
+            }
+          } catch {
+            // Ignored
+          }
+        }
+      } catch {
+        // Ignored
+      }
+
+      if (!cancelled) {
+        await checkForChanges(true);
+      }
+    }
+
+    void bootstrapWorkspace();
+    return () => {
+      cancelled = true;
+    };
   }, [checkForChanges]);
 
   // Real-time live polling (checks every 5 seconds)
@@ -584,9 +609,11 @@ export default function FraudDetectionDashboard() {
     if (confirm("Are you sure you want to clear change notifications history?")) {
       seenHashesRef.current.clear();
       persistNotifications([]);
+      const histKey = scopedKey(HISTORY_KEY_PREFIX);
+      const hashKey = scopedKey(SEEN_HASHES_KEY_PREFIX);
       try {
-        localStorage.removeItem(HISTORY_KEY);
-        localStorage.removeItem(SEEN_HASHES_KEY);
+        if (histKey) localStorage.removeItem(histKey);
+        if (hashKey) localStorage.removeItem(hashKey);
       } catch {
         // Ignored
       }

@@ -17,14 +17,17 @@ interface ProfileSettingsPanelProps {
   onNavigate?: (screen: string) => void;
 }
 
-const EMAIL_SETTINGS_STORAGE_KEY = "qp_email_notification_settings_v1";
+function getScopedEmailKey(workspaceKey: string): string {
+  return workspaceKey ? `qp_email_settings_v2_${workspaceKey}` : "";
+}
 
 export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelProps) {
   const [sessionData, setSessionData] = useState<any>(null);
+  const [workspaceKey, setWorkspaceKey] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
   const [fraudAlertsEnabled, setFraudAlertsEnabled] = useState(true);
   const [dailyAnalysisEnabled, setDailyAnalysisEnabled] = useState(true);
-  const [minSeverity, setMinSeverity] = useState<"CRITICAL" | "HIGH" | "MEDIUM">("HIGH");
+  const [minSeverity, setMinSeverity] = useState<"CRITICAL" | "HIGH" | "MEDIUM" | "LOW">("HIGH");
 
   const [saving, setSaving] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
@@ -47,12 +50,23 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
 
         if (emailRes.ok) {
           const mail = await emailRes.json();
+          const wk = String(mail.workspaceKey || "");
+          setWorkspaceKey(wk);
+
+          // Remove legacy unscoped key to prevent cross-project email leakage
+          try {
+            localStorage.removeItem("qp_email_notification_settings_v1");
+          } catch {
+            // Ignore
+          }
+
           const serverSettings = mail.settings;
           let activeSettings = serverSettings;
+          const scopedKey = getScopedEmailKey(wk);
 
-          if (!serverSettings?.recipientEmail) {
+          if (!serverSettings?.recipientEmail && scopedKey) {
             try {
-              const cached = localStorage.getItem(EMAIL_SETTINGS_STORAGE_KEY);
+              const cached = localStorage.getItem(scopedKey);
               if (cached) {
                 const parsed = JSON.parse(cached);
                 if (parsed?.recipientEmail) {
@@ -104,18 +118,21 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
 
       const data = await res.json();
       if (data.success) {
-        try {
-          localStorage.setItem(
-            EMAIL_SETTINGS_STORAGE_KEY,
-            JSON.stringify({
-              recipientEmail: recipientEmail.trim(),
-              fraudAlertsEnabled,
-              dailyAnalysisEnabled,
-              minSeverity,
-            })
-          );
-        } catch {
-          // Ignore storage errors
+        const scopedKey = getScopedEmailKey(String(data.workspaceKey || workspaceKey));
+        if (scopedKey) {
+          try {
+            localStorage.setItem(
+              scopedKey,
+              JSON.stringify({
+                recipientEmail: recipientEmail.trim(),
+                fraudAlertsEnabled,
+                dailyAnalysisEnabled,
+                minSeverity,
+              })
+            );
+          } catch {
+            // Ignore storage errors
+          }
         }
         setStatusNotice({
           type: "success",
@@ -162,18 +179,21 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
 
       const data = await res.json();
       if (data.success) {
-        try {
-          localStorage.setItem(
-            EMAIL_SETTINGS_STORAGE_KEY,
-            JSON.stringify({
-              recipientEmail: recipientEmail.trim(),
-              fraudAlertsEnabled,
-              dailyAnalysisEnabled,
-              minSeverity,
-            })
-          );
-        } catch {
-          // Ignore storage errors
+        const scopedKey = getScopedEmailKey(String(data.workspaceKey || workspaceKey));
+        if (scopedKey) {
+          try {
+            localStorage.setItem(
+              scopedKey,
+              JSON.stringify({
+                recipientEmail: recipientEmail.trim(),
+                fraudAlertsEnabled,
+                dailyAnalysisEnabled,
+                minSeverity,
+              })
+            );
+          } catch {
+            // Ignore storage errors
+          }
         }
         setStatusNotice({
           type: "success",
@@ -409,6 +429,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
               <option value="CRITICAL">Critical Only</option>
               <option value="HIGH">High & Critical (Recommended)</option>
               <option value="MEDIUM">Medium, High & Critical</option>
+              <option value="LOW">All Changes (Low, Medium, High & Critical)</option>
             </select>
           </div>
 

@@ -89,3 +89,12 @@ test("Alert Threshold: respects CRITICAL, HIGH, and MEDIUM threshold settings", 
   assert.equal(meetsAlertThreshold("MEDIUM", "MEDIUM"), true);
   assert.equal(meetsAlertThreshold("LOW", "MEDIUM"), false);
 });
+
+test("Risk Engine: flags severe value drop (>=70%) and identity column changes", () => {
+  const dropResult = evaluateChangeRisk("products", "price", 1000, 100);
+  assert.ok(dropResult.score >= 50, `Expected >=50 for 90% drop, got ${dropResult.score}`);
+  assert.ok(dropResult.factors.some(f => f.factor.includes("Severe Value Drop")));
+
+  const piiResult = evaluateChangeRisk("customers", "email", "old@a.com", "new@b.com");
+  assert.ok(piiResult.score >= 45, `Expected >=45 for email change, got ${piiResult.score}`);
+});
