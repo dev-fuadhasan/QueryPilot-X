@@ -14,6 +14,12 @@ import {
   type ComparisonPreset
 } from "@/../daily_data_analysis_and_notification/metrics";
 import { resolveManualReportPeriod, type ManualQuickRange } from "@/../daily_data_analysis_and_notification/storage";
+import { sendDailyAnalysisDigestEmail } from "@/lib/notifications/email-service";
+import {
+  getSessionSettingsKey,
+  getEmailNotificationSettings,
+  canSendDigestNow,
+} from "@/lib/notifications/email-settings-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -176,6 +182,30 @@ export async function POST(request: NextRequest) {
       allowMediumConfidence: typeof body.allowMediumConfidence === "boolean" ? body.allowMediumConfidence : true,
       activationEventName: typeof body.activationEventName === "string" ? body.activationEventName.trim() : undefined
     });
+
+    // Dispatch Smart Data Understanding summary email if user enabled it in Profile
+    const emailSettings = getEmailNotificationSettings(getSessionSettingsKey(access.session));
+    if (
+      emailSettings.dailyAnalysisEnabled &&
+      emailSettings.recipientEmail &&
+      canSendDigestNow(`sdu:${emailSettings.recipientEmail}:${tableProfile.name}`)
+    ) {
+      const topFindings = analysis.availableMetrics.slice(0, 4).map((m) => {
+        const changeTxt =
+          m.changePercent !== null ? ` (${m.changePercent > 0 ? "+" : ""}${m.changePercent.toFixed(1)}%)` : "";
+        return `${m.name}: ${m.formattedValue ?? "N/A"}${changeTxt}`;
+      });
+      if (analysis.dataQualityWarnings.length > 0) {
+        topFindings.push(`Warning: ${analysis.dataQualityWarnings[0]}`);
+      }
+      void sendDailyAnalysisDigestEmail(emailSettings.recipientEmail, {
+        projectName: `${access.session.projectName || "QueryPilotX"} · ${tableProfile.name}`,
+        date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+        metricsAnalyzed: analysis.availableMetrics.length,
+        anomaliesFound: analysis.comparisonSummary.declinedCount + analysis.dataQualityWarnings.length,
+        topFindings: topFindings.length > 0 ? topFindings : [`Completed analysis on table "${tableProfile.name}".`],
+      }).catch(() => {});
+    }
 
     return access.applyCookie(NextResponse.json(
       {

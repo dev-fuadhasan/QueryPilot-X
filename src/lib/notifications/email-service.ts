@@ -36,7 +36,7 @@ export async function sendResendEmail(params: {
   const from = (
     params.from ||
     process.env.RESEND_FROM_EMAIL ||
-    "QueryPilot-X <onboarding@resend.dev>"
+    "QueryPilotX <alerts@querypilotx.tech>"
   ).trim();
 
   if (!params.to || !params.to.includes("@")) {

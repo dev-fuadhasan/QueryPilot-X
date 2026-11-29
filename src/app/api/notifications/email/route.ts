@@ -1,33 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readSession } from "@/lib/session";
 import {
-  sendResendEmail,
   sendTestVerificationEmail,
   sendFraudIncidentAlertEmail,
   sendDailyAnalysisDigestEmail,
   type EmailNotificationConfig,
 } from "@/lib/notifications/email-service";
+import {
+  getSessionSettingsKey,
+  getEmailNotificationSettings,
+  saveEmailNotificationSettings,
+} from "@/lib/notifications/email-settings-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// In-memory persistent cache for email settings keyed by project/user
-const settingsStore = new Map<string, EmailNotificationConfig>();
-
-function getSessionKey(session: any): string {
-  return session?.projectRef || session?.projectName || "default_user";
-}
-
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const session = await readSession();
-    const key = getSessionKey(session);
-    const existing = settingsStore.get(key) || {
-      recipientEmail: "",
-      fraudAlertsEnabled: true,
-      dailyAnalysisEnabled: true,
-      minSeverity: "HIGH",
-    };
+    const key = getSessionSettingsKey(session);
+    const existing = getEmailNotificationSettings(key);
 
     return NextResponse.json({
       success: true,
@@ -45,7 +37,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await readSession();
-    const key = getSessionKey(session);
+    const key = getSessionSettingsKey(session);
     const body = await request.json();
     const action = body.action || "test";
 
@@ -57,7 +49,7 @@ export async function POST(request: NextRequest) {
         minSeverity: body.minSeverity || "HIGH",
       };
 
-      settingsStore.set(key, newSettings);
+      saveEmailNotificationSettings(key, newSettings);
       return NextResponse.json({ success: true, settings: newSettings });
     }
 
@@ -67,26 +59,27 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: "Please provide a valid recipient email address." }, { status: 400 });
       }
 
-      const result = await sendTestVerificationEmail(email, session?.projectName || "QueryPilot User");
+      const result = await sendTestVerificationEmail(email, session?.projectName || "QueryPilotX User");
       if (!result.success) {
         return NextResponse.json({ success: false, error: result.error }, { status: 400 });
       }
 
-      // Also persist this email as verified
-      const current = settingsStore.get(key) || {
+      const current = getEmailNotificationSettings(key);
+      saveEmailNotificationSettings(key, {
+        ...current,
         recipientEmail: email,
-        fraudAlertsEnabled: true,
-        dailyAnalysisEnabled: true,
-        minSeverity: "HIGH",
-      };
-      current.recipientEmail = email;
-      settingsStore.set(key, current);
+      });
 
-      return NextResponse.json({ success: true, message: `Verification email sent successfully to ${email}!`, id: result.id });
+      return NextResponse.json({
+        success: true,
+        message: `Verification email sent successfully to ${email}!`,
+        id: result.id,
+      });
     }
 
     if (action === "fraud-alert") {
-      const email = String(body.recipientEmail || settingsStore.get(key)?.recipientEmail || "").trim();
+      const saved = getEmailNotificationSettings(key);
+      const email = String(body.recipientEmail || saved.recipientEmail || "").trim();
       if (!email || !email.includes("@")) {
         return NextResponse.json({ success: false, error: "Recipient email is not configured." }, { status: 400 });
       }
@@ -105,7 +98,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "daily-digest") {
-      const email = String(body.recipientEmail || settingsStore.get(key)?.recipientEmail || "").trim();
+      const saved = getEmailNotificationSettings(key);
+      const email = String(body.recipientEmail || saved.recipientEmail || "").trim();
       if (!email || !email.includes("@")) {
         return NextResponse.json({ success: false, error: "Recipient email is not configured." }, { status: 400 });
       }
