@@ -10,6 +10,25 @@ import type { BusinessProfileType } from "./types";
 
 export type RiskSeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 
+const SEVERITY_RANK: Record<RiskSeverity, number> = {
+  LOW: 1,
+  MEDIUM: 2,
+  HIGH: 3,
+  CRITICAL: 4,
+};
+
+/**
+ * Checks whether an incident's severity meets or exceeds the configured alert threshold.
+ */
+export function meetsAlertThreshold(
+  incidentSeverity: string | undefined,
+  minThreshold: string | undefined
+): boolean {
+  const incRank = SEVERITY_RANK[(incidentSeverity?.toUpperCase() as RiskSeverity) || "LOW"] ?? 1;
+  const minRank = SEVERITY_RANK[(minThreshold?.toUpperCase() as RiskSeverity) || "HIGH"] ?? 3;
+  return incRank >= minRank;
+}
+
 export interface RiskFactor {
   factor: string;
   weight: number;

@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import type { ChangeNotification, BusinessProfileType } from "../types";
 import { exportChangeNotificationsToCSV } from "../notification-service";
-import { evaluateChangeRisk, type RiskSeverity } from "../risk-engine";
+import { evaluateChangeRisk, meetsAlertThreshold, type RiskSeverity } from "../risk-engine";
 import { BUSINESS_PROFILES, detectBestProfile } from "../business-profiles";
 import IncidentForensicModal from "./IncidentForensicModal";
 import CloudArchivesModal from "./CloudArchivesModal";
@@ -36,6 +36,7 @@ import SimulationStudioModal from "./SimulationStudioModal";
 const SNAPSHOT_KEY = "qp_table_snapshot_v2";
 const HISTORY_KEY = "qp_change_notifications_v2";
 const SEEN_HASHES_KEY = "qp_seen_hashes_v2";
+const EMAIL_SETTINGS_STORAGE_KEY = "qp_email_notification_settings_v1";
 
 /**
  * Generates a stable, deterministic change hash for any value transition.
@@ -113,8 +114,75 @@ export default function FraudDetectionDashboard() {
     dailyAnalysisEnabled?: boolean;
     minSeverity: string;
   } | null>(null);
+  const emailSettingsRef = useRef<{
+    recipientEmail: string;
+    fraudAlertsEnabled: boolean;
+    dailyAnalysisEnabled?: boolean;
+    minSeverity: string;
+  } | null>(null);
   const [sendingDigest, setSendingDigest] = useState(false);
   const dispatchedEmailKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    emailSettingsRef.current = emailSettings;
+  }, [emailSettings]);
+
+  const getActiveEmailSettings = useCallback(() => {
+    if (emailSettingsRef.current?.recipientEmail) {
+      return emailSettingsRef.current;
+    }
+    try {
+      const cached = localStorage.getItem(EMAIL_SETTINGS_STORAGE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.recipientEmail) {
+          emailSettingsRef.current = parsed;
+          return parsed as {
+            recipientEmail: string;
+            fraudAlertsEnabled: boolean;
+            dailyAnalysisEnabled?: boolean;
+            minSeverity: string;
+          };
+        }
+      }
+    } catch {
+      // Ignored
+    }
+    return emailSettingsRef.current;
+  }, []);
+
+  const dispatchEligibleAlertEmails = useCallback(
+    (incidents: ChangeNotification[]): number => {
+      const activeSettings = getActiveEmailSettings();
+      if (!activeSettings?.fraudAlertsEnabled || !activeSettings.recipientEmail) {
+        return 0;
+      }
+
+      const eligible = incidents.filter((d) => {
+        const sev = d.riskSeverity || d.riskAssessment?.severity || "LOW";
+        return (
+          meetsAlertThreshold(sev, activeSettings.minSeverity) &&
+          !dispatchedEmailKeysRef.current.has(d.id)
+        );
+      });
+
+      for (const inc of eligible) {
+        dispatchedEmailKeysRef.current.add(inc.id);
+        void fetch("/api/notifications/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "fraud-alert",
+            incident: inc,
+            recipientEmail: activeSettings.recipientEmail,
+          }),
+        }).catch(() => {});
+      }
+
+      return eligible.length;
+    },
+    [getActiveEmailSettings]
+  );
 
   // Change Notifications List
   const [notifications, setNotifications] = useState<ChangeNotification[]>([]);
@@ -187,12 +255,36 @@ export default function FraudDetectionDashboard() {
         snapshotRef.current = JSON.parse(storedSnapshot);
       }
 
-      // Load active email notification preferences
+      // Load active email notification preferences (with localStorage fallback for serverless cold starts)
       fetch("/api/notifications/email", { cache: "no-store" })
         .then((res) => res.json())
         .then((data) => {
           if (data?.settings?.recipientEmail) {
             setEmailSettings(data.settings);
+            emailSettingsRef.current = data.settings;
+            try {
+              localStorage.setItem(EMAIL_SETTINGS_STORAGE_KEY, JSON.stringify(data.settings));
+            } catch {
+              // Ignored
+            }
+          } else {
+            try {
+              const cached = localStorage.getItem(EMAIL_SETTINGS_STORAGE_KEY);
+              if (cached) {
+                const parsed = JSON.parse(cached);
+                if (parsed?.recipientEmail) {
+                  setEmailSettings(parsed);
+                  emailSettingsRef.current = parsed;
+                  void fetch("/api/notifications/email", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "save-settings", ...parsed }),
+                  }).catch(() => {});
+                }
+              }
+            } catch {
+              // Ignored
+            }
           }
         })
         .catch(() => {});
@@ -422,30 +514,8 @@ export default function FraudDetectionDashboard() {
               );
               setTimeout(() => setNewAlertNotice(null), 5000);
 
-              // Automated Resend Email Alert Dispatch for high-risk mutations
-              if (emailSettings?.fraudAlertsEnabled && emailSettings.recipientEmail) {
-                const highRiskIncidents = fresh.filter((d) => {
-                  const sev = d.riskSeverity || d.riskAssessment?.severity || "LOW";
-                  const meetsThreshold =
-                    emailSettings.minSeverity === "CRITICAL"
-                      ? sev === "CRITICAL"
-                      : sev === "CRITICAL" || sev === "HIGH";
-                  return meetsThreshold && !dispatchedEmailKeysRef.current.has(d.id);
-                });
-
-                for (const inc of highRiskIncidents) {
-                  dispatchedEmailKeysRef.current.add(inc.id);
-                  void fetch("/api/notifications/email", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      action: "fraud-alert",
-                      incident: inc,
-                      recipientEmail: emailSettings.recipientEmail,
-                    }),
-                  }).catch(() => {});
-                }
-              }
+              // Automated Resend Email Alert Dispatch based on configured Fraud Alert Threshold
+              dispatchEligibleAlertEmails(fresh);
 
               const combined = [...fresh, ...prev];
               try {
@@ -694,20 +764,11 @@ export default function FraudDetectionDashboard() {
       return combined;
     });
 
-    if (emailSettings?.fraudAlertsEnabled && emailSettings.recipientEmail) {
-      dispatchedEmailKeysRef.current.add(incident.id);
-      void fetch("/api/notifications/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "fraud-alert",
-          incident,
-          recipientEmail: emailSettings.recipientEmail,
-        }),
-      }).catch(() => {});
-
+    const sentCount = dispatchEligibleAlertEmails([incident]);
+    const activeSettings = getActiveEmailSettings();
+    if (sentCount > 0 && activeSettings?.recipientEmail) {
       setNewAlertNotice(
-        `🚨 Incident Injected & Email Alert Dispatched to ${emailSettings.recipientEmail} (${incident.riskSeverity})`
+        `🚨 Incident Injected & Email Alert Dispatched to ${activeSettings.recipientEmail} (${incident.riskSeverity})`
       );
     } else {
       setNewAlertNotice(

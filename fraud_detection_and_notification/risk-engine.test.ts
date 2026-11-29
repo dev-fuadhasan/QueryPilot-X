@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluateChangeRisk, generateSafeSqlRollback, estimateBlastRadius } from "./risk-engine";
+import { evaluateChangeRisk, generateSafeSqlRollback, estimateBlastRadius, meetsAlertThreshold } from "./risk-engine";
 
 test("Risk Engine: assesses baseline low-risk mutation", () => {
   const result = evaluateChangeRisk("products", "description", "Red shoes", "Blue shoes");
@@ -79,4 +79,13 @@ test("Blast Radius: defaults to LOCAL_RECORD for unknown table", () => {
   const result = estimateBlastRadius("audit_metadata", "created_at");
   assert.equal(result.impactScope, "LOCAL_RECORD");
   assert.equal(result.estimatedDownstreamCount, 1);
+});
+
+test("Alert Threshold: respects CRITICAL, HIGH, and MEDIUM threshold settings", () => {
+  assert.equal(meetsAlertThreshold("CRITICAL", "CRITICAL"), true);
+  assert.equal(meetsAlertThreshold("HIGH", "CRITICAL"), false);
+  assert.equal(meetsAlertThreshold("HIGH", "HIGH"), true);
+  assert.equal(meetsAlertThreshold("MEDIUM", "HIGH"), false);
+  assert.equal(meetsAlertThreshold("MEDIUM", "MEDIUM"), true);
+  assert.equal(meetsAlertThreshold("LOW", "MEDIUM"), false);
 });

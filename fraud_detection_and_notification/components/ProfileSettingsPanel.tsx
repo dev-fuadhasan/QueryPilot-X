@@ -17,6 +17,8 @@ interface ProfileSettingsPanelProps {
   onNavigate?: (screen: string) => void;
 }
 
+const EMAIL_SETTINGS_STORAGE_KEY = "qp_email_notification_settings_v1";
+
 export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelProps) {
   const [sessionData, setSessionData] = useState<any>(null);
   const [recipientEmail, setRecipientEmail] = useState("");
@@ -45,11 +47,33 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
 
         if (emailRes.ok) {
           const mail = await emailRes.json();
-          if (mail.settings) {
-            setRecipientEmail(mail.settings.recipientEmail || "");
-            setFraudAlertsEnabled(mail.settings.fraudAlertsEnabled ?? true);
-            setDailyAnalysisEnabled(mail.settings.dailyAnalysisEnabled ?? true);
-            setMinSeverity(mail.settings.minSeverity || "HIGH");
+          const serverSettings = mail.settings;
+          let activeSettings = serverSettings;
+
+          if (!serverSettings?.recipientEmail) {
+            try {
+              const cached = localStorage.getItem(EMAIL_SETTINGS_STORAGE_KEY);
+              if (cached) {
+                const parsed = JSON.parse(cached);
+                if (parsed?.recipientEmail) {
+                  activeSettings = parsed;
+                  void fetch("/api/notifications/email", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "save-settings", ...parsed }),
+                  }).catch(() => {});
+                }
+              }
+            } catch {
+              // Ignore storage errors
+            }
+          }
+
+          if (activeSettings) {
+            setRecipientEmail(activeSettings.recipientEmail || "");
+            setFraudAlertsEnabled(activeSettings.fraudAlertsEnabled ?? true);
+            setDailyAnalysisEnabled(activeSettings.dailyAnalysisEnabled ?? true);
+            setMinSeverity(activeSettings.minSeverity || "HIGH");
           }
         }
       } catch {
@@ -80,6 +104,19 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
 
       const data = await res.json();
       if (data.success) {
+        try {
+          localStorage.setItem(
+            EMAIL_SETTINGS_STORAGE_KEY,
+            JSON.stringify({
+              recipientEmail: recipientEmail.trim(),
+              fraudAlertsEnabled,
+              dailyAnalysisEnabled,
+              minSeverity,
+            })
+          );
+        } catch {
+          // Ignore storage errors
+        }
         setStatusNotice({
           type: "success",
           message: "Settings saved successfully.",
@@ -125,6 +162,19 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
 
       const data = await res.json();
       if (data.success) {
+        try {
+          localStorage.setItem(
+            EMAIL_SETTINGS_STORAGE_KEY,
+            JSON.stringify({
+              recipientEmail: recipientEmail.trim(),
+              fraudAlertsEnabled,
+              dailyAnalysisEnabled,
+              minSeverity,
+            })
+          );
+        } catch {
+          // Ignore storage errors
+        }
         setStatusNotice({
           type: "success",
           message: `Test email sent to ${recipientEmail.trim()}. Check your inbox!`,

@@ -194,8 +194,10 @@ export async function sendFraudIncidentAlertEmail(
             </div>
 
             <p style="font-size: 13px; line-height: 1.6; margin: 0 0 16px;">
-              A verified database update occurred on field <strong>${incident.columnName}</strong> that triggered heuristic risk alarms.
+              A verified database change occurred on field <strong>${incident.columnName}</strong> that matched your configured Fraud Alert Threshold.
             </p>
+
+            ${incident.reason ? `<div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 14px; font-size: 12px; color: #92400e; margin-bottom: 16px;"><strong>What Happened:</strong> ${incident.reason}</div>` : ""}
 
             <table class="table-diff">
               <thead>
