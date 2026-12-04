@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deriveUserIdFromSession } from "@/lib/storage/session-auth";
+import {
+  getEmailNotificationSettings,
+  getSessionSettingsKey,
+  saveEmailNotificationSettings
+} from "@/lib/notifications/email-settings-store";
 import { deriveOrganizationId, readDailyAnalysisSession } from "@/../daily_data_analysis_and_notification/api-helpers";
+import {
+  isValidRecipientEmail,
+  normalizeRecipientEmail
+} from "@/../daily_data_analysis_and_notification/pdf/pdf-email-service";
 import {
   computeNextScheduledExecution,
   getDefaultDailySettings,
@@ -77,6 +86,19 @@ export async function GET(request: NextRequest) {
   const organizationId = deriveOrganizationId(access.session);
   const storageUserId = deriveUserIdFromSession(access.session);
   const storageStatus = getStorageCapabilityStatus(organizationId);
+  const emailStoreKey = getSessionSettingsKey(access.session);
+  const emailServiceConfigured = Boolean(process.env.RESEND_API_KEY?.trim());
+  const sharedEnvelope = await loadSharedSettingsEnvelope(storageUserId).catch(() => null);
+  const workspaceEmail = normalizeRecipientEmail(getEmailNotificationSettings(emailStoreKey).recipientEmail);
+  const envelopeEmail = normalizeRecipientEmail(sharedEnvelope?.recipientEmail);
+  const recipientEmail = workspaceEmail || envelopeEmail;
+  if (!workspaceEmail && envelopeEmail && emailStoreKey) {
+    const existingCfg = getEmailNotificationSettings(emailStoreKey);
+    saveEmailNotificationSettings(emailStoreKey, {
+      ...existingCfg,
+      recipientEmail: envelopeEmail
+    });
+  }
 
   try {
     const repository = getPersistentReportRepository();
@@ -96,13 +118,15 @@ export async function GET(request: NextRequest) {
         persisted: Boolean(saved),
         storageStatus,
         schedulerActive: scheduleSummary.active,
-        scheduleSummary
+        scheduleSummary,
+        recipientEmail,
+        emailServiceConfigured
       },
       { headers: { "Cache-Control": "no-store" } }
     ));
   } catch {
     // Fallback cleanly to shared Supabase Storage settings (no Postgres/SQLite required)
-    const envelope = await loadSharedSettingsEnvelope(storageUserId).catch(() => null);
+    const envelope = sharedEnvelope;
     const settings = envelope?.settings || getDefaultDailySettings(organizationId);
     const sharedCursor = envelope?.cursors?.[settings.frequency] ?? null;
     const scheduleSummary = await buildScheduleSummary({
@@ -121,7 +145,9 @@ export async function GET(request: NextRequest) {
         persisted: Boolean(envelope),
         storageStatus,
         schedulerActive: scheduleSummary.active,
-        scheduleSummary
+        scheduleSummary,
+        recipientEmail,
+        emailServiceConfigured
       },
       { headers: { "Cache-Control": "no-store" } }
     ));
@@ -142,25 +168,56 @@ export async function PUT(request: NextRequest) {
   const organizationId = deriveOrganizationId(access.session);
   const storageUserId = deriveUserIdFromSession(access.session);
   const storageStatus = getStorageCapabilityStatus(organizationId);
+  const emailStoreKey = getSessionSettingsKey(access.session);
+  const emailServiceConfigured = Boolean(process.env.RESEND_API_KEY?.trim());
+
+  const bodyRecord = (body && typeof body === "object" && !Array.isArray(body))
+    ? (body as Record<string, unknown>)
+    : null;
+  const hasRecipientEmailField = Boolean(bodyRecord && "recipientEmail" in bodyRecord);
+  let nextRecipientEmail: string | undefined;
+  if (hasRecipientEmailField && bodyRecord) {
+    const cleaned = normalizeRecipientEmail(bodyRecord.recipientEmail);
+    if (cleaned && !isValidRecipientEmail(cleaned)) {
+      return NextResponse.json({ error: "Please enter a valid email address for PDF delivery." }, { status: 400 });
+    }
+    nextRecipientEmail = cleaned;
+  }
 
   try {
     let saved: PersistentDailySettings;
     let sharedCursor: string | null = null;
+    let persistedRecipientEmail = normalizeRecipientEmail(getEmailNotificationSettings(emailStoreKey).recipientEmail);
 
     try {
       const repository = getPersistentReportRepository();
       const existing = (await repository.getSettings(organizationId)) || getDefaultDailySettings(organizationId);
       const validated = validateAndMergeSettings(organizationId, body, existing);
       saved = await repository.saveSettings(validated);
-      // Mirror settings into shared cloud storage as well for cross-device resilience
-      await saveSharedSettingsEnvelope(storageUserId, saved).catch(() => undefined);
+      // Mirror settings & recipient email into shared storage for cross-device / serverless resilience
+      const mirrored = await saveSharedSettingsEnvelope(storageUserId, saved, undefined, nextRecipientEmail).catch(() => null);
+      if (nextRecipientEmail !== undefined) {
+        persistedRecipientEmail = nextRecipientEmail;
+      } else if (mirrored?.recipientEmail) {
+        persistedRecipientEmail = mirrored.recipientEmail;
+      }
     } catch {
       const envelope = await loadSharedSettingsEnvelope(storageUserId).catch(() => null);
       const existing = envelope?.settings || getDefaultDailySettings(organizationId);
       const validated = validateAndMergeSettings(organizationId, body, existing);
-      const storedEnvelope = await saveSharedSettingsEnvelope(storageUserId, validated);
+      const storedEnvelope = await saveSharedSettingsEnvelope(storageUserId, validated, undefined, nextRecipientEmail);
       saved = storedEnvelope.settings;
       sharedCursor = storedEnvelope.cursors?.[saved.frequency] ?? null;
+      persistedRecipientEmail = storedEnvelope.recipientEmail || "";
+    }
+
+    if (nextRecipientEmail !== undefined && emailStoreKey) {
+      const existingEmailCfg = getEmailNotificationSettings(emailStoreKey);
+      saveEmailNotificationSettings(emailStoreKey, {
+        ...existingEmailCfg,
+        recipientEmail: nextRecipientEmail,
+        dailyAnalysisEnabled: true
+      });
     }
 
     const provider = getDefaultDynamicScheduleProvider();
@@ -183,7 +240,9 @@ export async function PUT(request: NextRequest) {
         settings: saved,
         storageStatus,
         schedulerActive: scheduleSummary.active,
-        scheduleSummary
+        scheduleSummary,
+        recipientEmail: persistedRecipientEmail,
+        emailServiceConfigured
       },
       { headers: { "Cache-Control": "no-store" } }
     ));

@@ -1,7 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { deriveUserIdFromSession } from "@/lib/storage/session-auth";
+import {
+  getEmailNotificationSettings,
+  getSessionSettingsKey,
+  saveEmailNotificationSettings
+} from "@/lib/notifications/email-settings-store";
 import { deriveOrganizationId, readDailyAnalysisSession } from "@/../daily_data_analysis_and_notification/api-helpers";
+import {
+  extractTopFindingsFromPayload,
+  isValidRecipientEmail,
+  normalizeRecipientEmail,
+  sendReportPdfEmail,
+  type PdfEmailDeliveryResult
+} from "@/../daily_data_analysis_and_notification/pdf/pdf-email-service";
 import {
   BUSINESS_DOMAIN_IDS,
   createSessionQueryExecutor,
@@ -64,6 +76,7 @@ export async function POST(request: NextRequest) {
   let requestedDataset: string | null = null;
   let requestedDomain: BusinessDomainId | null = null;
   let requestedComparisonPreset: ComparisonPreset | undefined;
+  let requestedRecipientEmail = "";
   try {
     const body = await request.json() as Record<string, unknown>;
     if (typeof body?.forceRun === "boolean") {
@@ -78,6 +91,10 @@ export async function POST(request: NextRequest) {
     if (typeof body?.comparisonPreset === "string" && ALLOWED_COMPARISON_PRESETS.has(body.comparisonPreset as ComparisonPreset)) {
       requestedComparisonPreset = body.comparisonPreset as ComparisonPreset;
     }
+    const candidateEmail = normalizeRecipientEmail(body?.recipientEmail);
+    if (isValidRecipientEmail(candidateEmail)) {
+      requestedRecipientEmail = candidateEmail;
+    }
   } catch {
     // Empty body is valid
   }
@@ -87,6 +104,26 @@ export async function POST(request: NextRequest) {
   const storageStatus = getStorageCapabilityStatus(organizationId);
   const storageMode = resolveSharedPdfStorageEnv().configured ? "cloud" : "local_temporary";
   const executor = createSessionQueryExecutor(access.session);
+
+  // Resolve recipient email for automatic scheduled PDF delivery
+  const emailStoreKey = getSessionSettingsKey(access.session);
+  let recipientEmail = "";
+  if (requestedRecipientEmail) {
+    recipientEmail = requestedRecipientEmail;
+    if (emailStoreKey) {
+      const existingCfg = getEmailNotificationSettings(emailStoreKey);
+      saveEmailNotificationSettings(emailStoreKey, { ...existingCfg, recipientEmail: requestedRecipientEmail, dailyAnalysisEnabled: true });
+    }
+  } else {
+    const storeEmail = normalizeRecipientEmail(getEmailNotificationSettings(emailStoreKey).recipientEmail);
+    if (isValidRecipientEmail(storeEmail)) {
+      recipientEmail = storeEmail;
+    } else {
+      const sharedEnv = await loadSharedSettingsEnvelope(storageUserId).catch(() => null);
+      const envEmail = normalizeRecipientEmail(sharedEnv?.recipientEmail);
+      if (isValidRecipientEmail(envEmail)) recipientEmail = envEmail;
+    }
+  }
 
   try {
     const repository = getPersistentReportRepository();
@@ -276,11 +313,31 @@ export async function POST(request: NextRequest) {
 
     const latestAuto = autoList.items[0] || null;
     let pdfBase64: string | undefined;
-    if (generated && storageMode !== "cloud" && latestAuto?.pdfStatus === "generated" && latestAuto.pdfStorageKey) {
-      const storedBytes = await createDefaultPdfStorage().readPdf(latestAuto.pdfStorageKey).catch(() => null);
-      if (storedBytes) {
+    let storedBytes: Buffer | null = null;
+    if (generated && latestAuto?.pdfStatus === "generated" && latestAuto.pdfStorageKey && (storageMode !== "cloud" || Boolean(recipientEmail))) {
+      storedBytes = await createDefaultPdfStorage().readPdf(latestAuto.pdfStorageKey).catch(() => null);
+      if (storageMode !== "cloud" && storedBytes) {
         pdfBase64 = storedBytes.toString("base64");
       }
+    }
+
+    let emailDelivery: PdfEmailDeliveryResult | null = null;
+    if (generated && recipientEmail && latestAuto?.pdfStatus === "generated" && storedBytes) {
+      const fullRecord = await repository.getReportById(organizationId, latestAuto.id).catch(() => null);
+      emailDelivery = await sendReportPdfEmail({
+        toEmail: recipientEmail,
+        projectName: access.session.projectName || organizationId,
+        domainName: latestAuto.domainName,
+        datasetTable: latestAuto.datasetTable,
+        generationType: "automatic",
+        frequency: latestAuto.frequency,
+        periodStart: latestAuto.periodStart,
+        periodEnd: latestAuto.periodEnd,
+        summaryText: latestAuto.summaryText,
+        topFindings: extractTopFindingsFromPayload(fullRecord?.reportPayload),
+        pdfFilename: latestAuto.pdfFilename || buildReportPdfFilename(latestAuto),
+        pdfBytes: storedBytes
+      });
     }
 
     return access.applyCookie(NextResponse.json(
@@ -291,7 +348,8 @@ export async function POST(request: NextRequest) {
         error: failedOutcome?.error || null,
         storageStatus,
         storageMode,
-        ...(pdfBase64 ? { pdfBase64 } : {})
+        ...(pdfBase64 ? { pdfBase64 } : {}),
+        ...(emailDelivery ? { emailDelivery } : {})
       },
       { headers: { "Cache-Control": "no-store" } }
     ));
@@ -472,6 +530,24 @@ export async function POST(request: NextRequest) {
         pdfSizeBytes: uploaded.sizeBytes
       };
 
+      let emailDelivery: PdfEmailDeliveryResult | null = null;
+      if (recipientEmail) {
+        emailDelivery = await sendReportPdfEmail({
+          toEmail: recipientEmail,
+          projectName: access.session.projectName || organizationId,
+          domainName: record.domainName,
+          datasetTable: record.datasetTable,
+          generationType: "automatic",
+          frequency: settings.frequency,
+          periodStart: record.periodStart,
+          periodEnd: record.periodEnd,
+          summaryText: record.summaryText,
+          topFindings: extractTopFindingsFromPayload(record.reportPayload),
+          pdfFilename: latestAutomaticReport.pdfFilename || filename,
+          pdfBytes
+        });
+      }
+
       return access.applyCookie(NextResponse.json(
         {
           generated: true,
@@ -479,7 +555,8 @@ export async function POST(request: NextRequest) {
           error: null,
           storageStatus,
           storageMode: isCloud ? "cloud" : "local_temporary",
-          ...(!isCloud ? { pdfBase64: pdfBytes.toString("base64") } : {})
+          ...(!isCloud ? { pdfBase64: pdfBytes.toString("base64") } : {}),
+          ...(emailDelivery ? { emailDelivery } : {})
         },
         { headers: { "Cache-Control": "no-store" } }
       ));

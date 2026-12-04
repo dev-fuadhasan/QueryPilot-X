@@ -30,6 +30,25 @@ type Props = { onBack: () => void };
 
 const READ_ALERTS_KEY = "querypilot.dailyAnalysis.readAlertIds";
 const LAST_DATASET_KEY = "querypilot.dailyAnalysis.lastDataset";
+const RECIPIENT_EMAIL_KEY = "querypilot.dailyAnalysis.recipientEmail";
+
+function loadSavedRecipientEmail(): string {
+  try {
+    return (localStorage.getItem(RECIPIENT_EMAIL_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function saveLocalRecipientEmail(email: string) {
+  try {
+    const cleaned = email.trim();
+    if (cleaned) localStorage.setItem(RECIPIENT_EMAIL_KEY, cleaned);
+    else localStorage.removeItem(RECIPIENT_EMAIL_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function loadLastDataset(): string {
   try {
@@ -126,6 +145,9 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
   const [scheduleSummary, setScheduleSummary] = useState<ScheduleRuntimeSummary | null>(null);
   const [loadingSettings, setLoadingSettings] = useState<boolean>(true);
   const [savingSchedule, setSavingSchedule] = useState<boolean>(false);
+  const [recipientEmail, setRecipientEmail] = useState<string>("");
+  const [emailServiceConfigured, setEmailServiceConfigured] = useState<boolean>(true);
+  const [savingEmail, setSavingEmail] = useState<boolean>(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Unified Daily Intelligence state (7 Daily Analysis Tools rendered directly as cards)
@@ -352,6 +374,23 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         setSettings(loaded);
         setStorageStatus(settingsData.storageStatus || null);
         setScheduleSummary(settingsData.scheduleSummary || null);
+        if (typeof settingsData.emailServiceConfigured === "boolean") {
+          setEmailServiceConfigured(settingsData.emailServiceConfigured);
+        }
+        const serverEmail = typeof settingsData.recipientEmail === "string" ? settingsData.recipientEmail.trim() : "";
+        const localEmail = loadSavedRecipientEmail();
+        const effectiveEmail = serverEmail || localEmail;
+        if (effectiveEmail) {
+          setRecipientEmail(effectiveEmail);
+          saveLocalRecipientEmail(effectiveEmail);
+          if (!serverEmail && localEmail) {
+            void fetch("/api/daily-analysis/settings", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ recipientEmail: localEmail })
+            }).catch(() => undefined);
+          }
+        }
         initialDomain = loaded.selectedDomain || "sales_ecommerce";
         initialTable = loaded.selectedDataset || initialTable;
         initialOverrides = loaded.columnOverrides || {};
@@ -556,7 +595,8 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
           forceRun,
           dataset: selectedDataset || undefined,
           domain: selectedDomain || undefined,
-          comparisonPreset
+          comparisonPreset,
+          recipientEmail: recipientEmail || undefined
         })
       });
       const data = await response.json();
@@ -575,7 +615,13 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
           });
         }
         const periodSummary = latestAuto ? ` (${latestAuto.periodStart} to ${latestAuto.periodEnd})` : "";
-        const confirmText = `Automatic PDF generated successfully${periodSummary} and ready to download.`;
+        const delivery = data.emailDelivery as { attempted?: boolean; sent?: boolean; recipientEmail?: string; error?: string } | undefined;
+        const emailSuffix = delivery?.sent && delivery.recipientEmail
+          ? ` and emailed to ${delivery.recipientEmail}.`
+          : delivery?.attempted && delivery.error && delivery.recipientEmail
+            ? ` and ready to download. (Email to ${delivery.recipientEmail} failed: ${delivery.error})`
+            : " and ready to download.";
+        const confirmText = `Automatic PDF generated successfully${periodSummary}${emailSuffix}`;
         setSaveFeedback({ type: "success", text: confirmText });
         setPdfGenerateNotice(confirmText);
         if (latestAuto) {
@@ -589,7 +635,7 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
     } finally {
       runningScheduledRef.current = false;
     }
-  }, [comparisonPreset, loadArchiveReports, selectedDataset, selectedDomain]);
+  }, [comparisonPreset, loadArchiveReports, recipientEmail, selectedDataset, selectedDomain]);
 
   // Watch the configured schedule clock while the dashboard is open and auto-generate when due
   useEffect(() => {
@@ -666,6 +712,42 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
     }
   }
 
+  async function handleSaveRecipientEmail(nextEmail: string) {
+    setSavingEmail(true);
+    setSaveFeedback(null);
+    try {
+      const cleaned = nextEmail.trim();
+      const response = await fetch("/api/daily-analysis/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipientEmail: cleaned })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not save delivery email.");
+      }
+      const savedEmail = typeof data.recipientEmail === "string" ? data.recipientEmail.trim() : cleaned;
+      setRecipientEmail(savedEmail);
+      saveLocalRecipientEmail(savedEmail);
+      if (typeof data.emailServiceConfigured === "boolean") {
+        setEmailServiceConfigured(data.emailServiceConfigured);
+      }
+      setSaveFeedback({
+        type: "success",
+        text: savedEmail
+          ? `PDF delivery email saved (${savedEmail}). Every generated PDF will be sent automatically.`
+          : "PDF delivery email cleared."
+      });
+    } catch (error) {
+      setSaveFeedback({
+        type: "error",
+        text: error instanceof Error ? error.message : "Could not save delivery email."
+      });
+    } finally {
+      setSavingEmail(false);
+    }
+  }
+
   async function handleGeneratePdf(requestPayload: UnifiedPdfGenerateRequest) {
     if (generatingPdf || !selectedDataset) return;
     setGeneratingPdf(true);
@@ -696,6 +778,7 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
           comparisonPreset: requestPayload.comparisonPreset,
           anchorToDatasetDates: !hasManualDates,
           timezone,
+          recipientEmail: recipientEmail || undefined,
           overrides: Object.keys(columnOverrides).length ? columnOverrides : undefined,
           earliestAvailableDate: earliest || undefined,
           latestAvailableDate: latest || undefined
@@ -714,8 +797,14 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
             filename
           });
         }
+        const delivery = data.emailDelivery as { attempted?: boolean; sent?: boolean; recipientEmail?: string; error?: string } | undefined;
+        const emailSuffix = delivery?.sent && delivery.recipientEmail
+          ? ` and emailed to ${delivery.recipientEmail}.`
+          : delivery?.attempted && delivery.error && delivery.recipientEmail
+            ? ` and ready to download. (Email to ${delivery.recipientEmail} failed: ${delivery.error})`
+            : " and ready to download.";
         setPdfGenerateNotice(
-          `PDF generated successfully (${created.periodStart} to ${created.periodEnd}) and ready to download.`
+          `PDF generated successfully (${created.periodStart} to ${created.periodEnd})${emailSuffix}`
         );
         // Immediately reflect the new PDF in Latest Stored PDF & Archive
         setArchivedReports(prev => [created, ...prev.filter(item => item.id !== created.id)]);
@@ -946,12 +1035,16 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         defaultComparisonPreset={comparisonPreset}
         loadingSettings={loadingSettings}
         savingSchedule={savingSchedule}
+        recipientEmail={recipientEmail}
+        emailServiceConfigured={emailServiceConfigured}
+        savingEmail={savingEmail}
         generatingPdf={generatingPdf}
         pdfGenerateError={pdfGenerateError}
         pdfGenerateNotice={pdfGenerateNotice}
         downloadingReportId={downloadingReportId}
         saveFeedback={saveFeedback}
         onSaveSchedule={handleSaveSchedule}
+        onSaveRecipientEmail={handleSaveRecipientEmail}
         onGeneratePdf={handleGeneratePdf}
         onDownloadPdf={report => handleDownloadPdf(report)}
       />

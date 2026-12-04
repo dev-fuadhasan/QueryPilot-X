@@ -356,11 +356,15 @@ test("React UI components render real multi-domain backend intelligence without 
     savingSchedule: false,
     downloadingReportId: null,
     saveFeedback: null,
+    recipientEmail: "saikat2day@gmail.com",
     onSaveSchedule: async () => undefined,
+    onSaveRecipientEmail: async () => undefined,
     onGeneratePdf: async () => undefined,
     onDownloadPdf: async () => undefined
   }));
   assert.match(dailyHtml, /Report Automation/);
+  assert.match(dailyHtml, /PDF Delivery Email/);
+  assert.match(dailyHtml, /saikat2day@gmail\.com/);
   assert.doesNotMatch(dailyHtml, /Daily Report Automation/);
   assert.doesNotMatch(dailyHtml, /Save Schedule/);
   assert.doesNotMatch(dailyHtml, /Run Auto PDF Now/);

@@ -1,8 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { deriveUserIdFromSession } from "@/lib/storage/session-auth";
+import {
+  getEmailNotificationSettings,
+  getSessionSettingsKey,
+  saveEmailNotificationSettings
+} from "@/lib/notifications/email-settings-store";
 import { addDays, generateAutomaticReport, generateAutomaticReportForDate, generateHistoricalReport, type HistoricalRange } from "@/../daily_data_analysis_and_notification/analysis-service";
 import { deriveOrganizationId, readDailyAnalysisSession } from "@/../daily_data_analysis_and_notification/api-helpers";
+import {
+  extractTopFindingsFromPayload,
+  isValidRecipientEmail,
+  normalizeRecipientEmail,
+  sendReportPdfEmail,
+  type PdfEmailDeliveryResult
+} from "@/../daily_data_analysis_and_notification/pdf/pdf-email-service";
 import { createSupabaseSalesRepository, type DatasetSelection } from "@/../daily_data_analysis_and_notification/database/supabase-sales-repository";
 import {
   BUSINESS_DOMAIN_IDS,
@@ -36,6 +48,7 @@ import {
 } from "@/../daily_data_analysis_and_notification/storage";
 import {
   listDailyPdfsFromSharedStorage,
+  loadSharedSettingsEnvelope,
   uploadDailyPdfToSharedStorage
 } from "@/../daily_data_analysis_and_notification/storage/shared-cloud-storage";
 
@@ -273,6 +286,27 @@ export async function POST(request: NextRequest) {
     const sessionCacheKey = deriveSessionCacheKey(access.session);
     const executor = createSessionQueryExecutor(access.session);
 
+    // Resolve recipient email for automatic PDF email delivery (explicit body -> workspace store -> saved settings)
+    const emailStoreKey = getSessionSettingsKey(access.session);
+    const explicitEmail = normalizeRecipientEmail(body.recipientEmail);
+    let recipientEmail = "";
+    if (isValidRecipientEmail(explicitEmail)) {
+      recipientEmail = explicitEmail;
+      if (emailStoreKey) {
+        const existingCfg = getEmailNotificationSettings(emailStoreKey);
+        saveEmailNotificationSettings(emailStoreKey, { ...existingCfg, recipientEmail: explicitEmail, dailyAnalysisEnabled: true });
+      }
+    } else {
+      const storeEmail = normalizeRecipientEmail(getEmailNotificationSettings(emailStoreKey).recipientEmail);
+      if (isValidRecipientEmail(storeEmail)) {
+        recipientEmail = storeEmail;
+      } else {
+        const sharedEnv = await loadSharedSettingsEnvelope(storageUserId).catch(() => null);
+        const envEmail = normalizeRecipientEmail(sharedEnv?.recipientEmail);
+        if (isValidRecipientEmail(envEmail)) recipientEmail = envEmail;
+      }
+    }
+
     let earliestAvailableDate = typeof body.earliestAvailableDate === "string" && isValidIsoDate(body.earliestAvailableDate.trim())
       ? body.earliestAvailableDate.trim()
       : null;
@@ -327,11 +361,30 @@ export async function POST(request: NextRequest) {
 
       const isCloud = resolveSharedPdfStorageEnv().configured;
       let pdfBase64: string | undefined;
-      if (!isCloud && record.pdfStatus === "generated" && record.pdfStorageKey) {
-        const storedBytes = await createDefaultPdfStorage().readPdf(record.pdfStorageKey).catch(() => null);
-        if (storedBytes) {
+      let storedBytes: Buffer | null = null;
+      if (record.pdfStatus === "generated" && record.pdfStorageKey && (!isCloud || Boolean(recipientEmail))) {
+        storedBytes = await createDefaultPdfStorage().readPdf(record.pdfStorageKey).catch(() => null);
+        if (!isCloud && storedBytes) {
           pdfBase64 = storedBytes.toString("base64");
         }
+      }
+
+      let emailDelivery: PdfEmailDeliveryResult | null = null;
+      if (recipientEmail && record.pdfStatus === "generated" && storedBytes) {
+        emailDelivery = await sendReportPdfEmail({
+          toEmail: recipientEmail,
+          projectName: access.session.projectName || organizationId,
+          domainName: record.domainName,
+          datasetTable: record.datasetTable,
+          generationType: "manual",
+          frequency: record.frequency,
+          periodStart: record.periodStart,
+          periodEnd: record.periodEnd,
+          summaryText: record.summaryText,
+          topFindings: extractTopFindingsFromPayload(record.reportPayload),
+          pdfFilename: record.pdfFilename || buildReportPdfFilename(record),
+          pdfBytes: storedBytes
+        });
       }
 
       return access.applyCookie(NextResponse.json(
@@ -339,7 +392,8 @@ export async function POST(request: NextRequest) {
           report: record,
           downloadUrl,
           storageMode: isCloud ? "cloud" : "local_temporary",
-          ...(pdfBase64 ? { pdfBase64 } : {})
+          ...(pdfBase64 ? { pdfBase64 } : {}),
+          ...(emailDelivery ? { emailDelivery } : {})
         },
         { status: 201, headers: { "Cache-Control": "no-store" } }
       ));
@@ -450,6 +504,24 @@ export async function POST(request: NextRequest) {
         record.pdfGeneratedAt = uploaded.createdAt;
         record.pdfSizeBytes = uploaded.sizeBytes;
 
+        let emailDelivery: PdfEmailDeliveryResult | null = null;
+        if (recipientEmail) {
+          emailDelivery = await sendReportPdfEmail({
+            toEmail: recipientEmail,
+            projectName: access.session.projectName || organizationId,
+            domainName: record.domainName,
+            datasetTable: record.datasetTable,
+            generationType: "manual",
+            frequency: record.frequency,
+            periodStart: record.periodStart,
+            periodEnd: record.periodEnd,
+            summaryText: record.summaryText,
+            topFindings: extractTopFindingsFromPayload(record.reportPayload),
+            pdfFilename: record.pdfFilename || filename,
+            pdfBytes
+          });
+        }
+
         return access.applyCookie(NextResponse.json(
           {
             report: record,
@@ -457,7 +529,8 @@ export async function POST(request: NextRequest) {
               ? `/api/storage/download?key=${encodeURIComponent(uploaded.storageKey)}`
               : `/api/daily-analysis/reports/${encodeURIComponent(record.id)}/pdf`,
             storageMode: isCloud ? "cloud" : "local_temporary",
-            ...(!isCloud ? { pdfBase64: pdfBytes.toString("base64") } : {})
+            ...(!isCloud ? { pdfBase64: pdfBytes.toString("base64") } : {}),
+            ...(emailDelivery ? { emailDelivery } : {})
           },
           { status: 201, headers: { "Cache-Control": "no-store" } }
         ));
