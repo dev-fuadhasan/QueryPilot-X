@@ -1,7 +1,8 @@
 import type { BusinessDomainId, DomainTableUnderstanding, ReadOnlyQueryExecutor, TableProfile } from "../profiler/types";
+import { mapWithConcurrency } from "../profiler/session-cache";
 import { quoteIdentifier, quoteQualifiedTable } from "../profiler/sql-safety";
 import { createRoleAccessor, type RoleAccessor } from "../metrics/domain-calculators";
-import { PRIMARY_DATE_ROLE_BY_DOMAIN } from "../metrics/engine";
+import { buildSafeDateRangePredicate, PRIMARY_DATE_ROLE_BY_DOMAIN } from "../metrics/engine";
 import { safePercent, safeRound, safeSum } from "../metrics/math-and-periods";
 import type { ComparisonWindow, DynamicAnalysisResult, MetricResult, PeriodWindow } from "../metrics/types";
 import type {
@@ -288,9 +289,16 @@ export function buildDimensionGroupBySql(input: {
 
   if (!aggExpr) return null;
 
+  const { predicate: rangePredicate, dateGroupExpr } = buildSafeDateRangePredicate(
+    tableProfile,
+    dateColumn,
+    qDate,
+    startDate,
+    endDate
+  );
   const datePredicate = matchingDates && matchingDates.length > 0
-    ? `CAST(${qDate} AS DATE) IN (${matchingDates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).map(d => `'${d}'`).join(", ")})`
-    : `${qDate} >= '${startDate}' AND ${qDate} <= '${endDate} 23:59:59'`;
+    ? `${dateGroupExpr} IN (${matchingDates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).map(d => `'${d}'`).join(", ")})`
+    : rangePredicate;
 
   const whereParts = [datePredicate, ...extraPredicates];
   const groupExpr = `COALESCE(NULLIF(TRIM(CAST(${qDim} AS TEXT)), ''), 'Unspecified')`;
@@ -300,8 +308,8 @@ export function buildDimensionGroupBySql(input: {
 }
 
 /**
- * Executes independent per-dimension database-side GROUP BY queries for high-volume datasets
- * (>25,000 rows) so Root Cause Analysis works accurately without loading entire tables into memory.
+ * Executes independent per-dimension database-side GROUP BY queries IN PARALLEL for high-volume
+ * datasets so Root Cause Analysis finishes quickly without loading entire tables into memory.
  */
 export async function fetchHighVolumeDimensionRollups(input: {
   executor: ReadOnlyQueryExecutor;
@@ -323,7 +331,13 @@ export async function fetchHighVolumeDimensionRollups(input: {
   const targetMetrics = pickTargetMetrics(analysis);
   if (!dimensions.length || !targetMetrics.length) return [];
 
-  const rollups: PrecomputedDimensionRollup[] = [];
+  const tasks: Array<{
+    metric: MetricResult;
+    dim: DomainDimensionSpec;
+    sourceColumn: string;
+    currentSql: string;
+    comparisonSql: string;
+  }> = [];
 
   for (const metric of targetMetrics) {
     for (const dim of dimensions) {
@@ -352,38 +366,42 @@ export async function fetchHighVolumeDimensionRollups(input: {
         matchingDates: comparison.matchingDates
       });
 
-      if (!currentSql || !comparisonSql) continue;
-
-      try {
-        const [currRows, compRows] = await Promise.all([
-          executor(currentSql),
-          executor(comparisonSql)
-        ]);
-
-        const toGroups = (rows: Array<Record<string, unknown>>): PrecomputedDimensionGroupValue[] =>
-          rows
-            .map(row => ({
-              groupLabel: String(row.group_label || "Unspecified").trim() || "Unspecified",
-              value: Number(row.metric_value ?? 0),
-              rowCount: Math.max(0, Math.trunc(Number(row.row_count ?? 0)))
-            }))
-            .filter(g => Number.isFinite(g.value));
-
-        rollups.push({
-          metricId: metric.metricId,
-          dimensionId: dim.dimensionId,
-          dimensionLabel: dim.label,
-          sourceColumn,
-          currentGroups: toGroups(currRows),
-          comparisonGroups: toGroups(compRows)
-        });
-      } catch {
-        // Non-fatal: skip this dimension cleanly if database query fails; other dimensions still succeed
+      if (currentSql && comparisonSql) {
+        tasks.push({ metric, dim, sourceColumn, currentSql, comparisonSql });
       }
     }
   }
 
-  return rollups;
+  const results = await mapWithConcurrency(tasks, 4, async task => {
+    try {
+      const [currRows, compRows] = await Promise.all([
+        executor(task.currentSql),
+        executor(task.comparisonSql)
+      ]);
+
+      const toGroups = (rows: Array<Record<string, unknown>>): PrecomputedDimensionGroupValue[] =>
+        rows
+          .map(row => ({
+            groupLabel: String(row.group_label || "Unspecified").trim() || "Unspecified",
+            value: Number(row.metric_value ?? 0),
+            rowCount: Math.max(0, Math.trunc(Number(row.row_count ?? 0)))
+          }))
+          .filter(g => Number.isFinite(g.value));
+
+      return {
+        metricId: task.metric.metricId,
+        dimensionId: task.dim.dimensionId,
+        dimensionLabel: task.dim.label,
+        sourceColumn: task.sourceColumn,
+        currentGroups: toGroups(currRows),
+        comparisonGroups: toGroups(compRows)
+      } satisfies PrecomputedDimensionRollup;
+    } catch {
+      return null;
+    }
+  });
+
+  return results.filter((item): item is PrecomputedDimensionRollup => item !== null);
 }
 
 /**

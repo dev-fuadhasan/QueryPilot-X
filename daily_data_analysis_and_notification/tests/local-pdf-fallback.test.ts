@@ -9,11 +9,13 @@ import {
   getDefaultDailySettings,
   getDefaultLocalReportsDirectory,
   getServerlessTempReportsDirectory,
+  getStorageCapabilityStatus,
   LocalPrivatePdfStorage,
   runScheduledReports,
   SqliteReportRepository,
   SupabasePrivatePdfStorage
 } from "../storage";
+import { runDynamicAnalysisWithExecutor } from "../metrics";
 import type { ReadOnlyQueryExecutor } from "../profiler";
 import {
   downloadDailyPdfFromSharedStorage,
@@ -305,6 +307,70 @@ test("Automatic scheduled PDF with anchorToDatasetDates matches Smart Comparison
     db.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Vercel serverless environment uses local_private_fs capability status so badge does not falsely show Storage not configured", async () => {
+  await withCleanEnv({ VERCEL: "1", NODE_ENV: "production" }, () => {
+    const status = getStorageCapabilityStatus("org_vercel_test");
+    assert.equal(status.pdfBackend, "local_private_fs");
+    const display = resolveAutoReportDisplayState({
+      autoReportEnabled: true,
+      saving: false,
+      storageStatus: status,
+      scheduleSummary: null,
+      latestReport: null
+    });
+    assert.equal(display.code, "scheduled");
+    assert.equal(display.label, "Scheduled (Local)");
+  });
+});
+
+test("Large dataset / wide date range (>6,000 rows) switches to fast database_aggregate mode without error", async () => {
+  let detailFetchCalled = false;
+  const executor: ReadOnlyQueryExecutor = async (sql: string) => {
+    if (sql.includes("FROM information_schema.columns")) {
+      return [
+        { table_schema: "public", table_name: "big_sales", table_type: "BASE TABLE", column_name: "order_date", data_type: "date", udt_name: "date", is_nullable: "NO" },
+        { table_schema: "public", table_name: "big_sales", table_type: "BASE TABLE", column_name: "total_revenue", data_type: "numeric", udt_name: "numeric", is_nullable: "NO" },
+        { table_schema: "public", table_name: "big_sales", table_type: "BASE TABLE", column_name: "quantity", data_type: "integer", udt_name: "int4", is_nullable: "NO" }
+      ];
+    }
+    if (sql.includes("FROM information_schema.table_constraints")) return [];
+    if (sql.includes("SELECT COUNT(*) AS row_count") && !sql.includes("WHERE")) {
+      return [{ row_count: 15000 }];
+    }
+    if (sql.includes("c0_non_null")) {
+      return [{
+        c0_non_null: 15000, c0_distinct: 365, c0_min: "2024-01-01", c0_max: "2024-12-31",
+        c1_non_null: 15000, c1_distinct: 5000, c1_min: 10, c1_max: 5000, c1_avg: 250, c1_neg: 0, c1_zero: 0, c1_int_only: false,
+        c2_non_null: 15000, c2_distinct: 50, c2_min: 1, c2_max: 50, c2_avg: 4, c2_neg: 0, c2_zero: 0, c2_int_only: true
+      }];
+    }
+    if (sql.includes("SELECT COUNT(*) AS row_count") && sql.includes("WHERE")) {
+      return [{ row_count: 12000 }];
+    }
+    if (sql.includes("GROUP BY")) {
+      return [
+        { order_date: "2024-06-01", _agg_row_count: 6000, total_revenue: 1200000, quantity: 24000 },
+        { order_date: "2024-12-31", _agg_row_count: 6000, total_revenue: 1500000, quantity: 30000 }
+      ];
+    }
+    detailFetchCalled = true;
+    throw new Error("Should not attempt raw detail fetch for 12,000-row range");
+  };
+
+  const { analysis } = await runDynamicAnalysisWithExecutor(executor, "big_sales", {
+    domainId: "sales_ecommerce",
+    periodStart: "2024-07-01",
+    periodEnd: "2024-12-31",
+    comparisonPreset: "previous_180_days",
+    includeAllDatasetColumns: true
+  });
+
+  assert.equal(detailFetchCalled, false);
+  assert.equal(analysis.source.executionMode, "database_aggregate");
+  const rev = analysis.availableMetrics.find(m => m.metricId === "totalRevenue");
+  assert.ok(rev && rev.value === 1500000);
 });
 
 test("UI helper shows Scheduled (Local) instead of Storage not configured when local_private_fs is active", () => {

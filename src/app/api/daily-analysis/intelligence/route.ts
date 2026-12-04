@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readDailyAnalysisSession } from "@/../daily_data_analysis_and_notification/api-helpers";
-import { BUSINESS_DOMAIN_IDS, isValidIdentifier, type BusinessDomainId } from "@/../daily_data_analysis_and_notification/profiler";
+import {
+  BUSINESS_DOMAIN_IDS,
+  isValidIdentifier,
+  type BusinessDomainId,
+  type TableProfile
+} from "@/../daily_data_analysis_and_notification/profiler";
 import {
   addDaysToDate,
   isValidIsoDate,
@@ -42,6 +47,28 @@ const ALLOWED_TOOLS = new Set<DailyAnalysisToolName>([
 ]);
 
 const ALLOWED_CADENCES = new Set<ExpectedReportingCadence>(["daily", "weekdays", "weekly", "irregular"]);
+
+/**
+ * Safely validates an optional client-forwarded TableProfile (already fetched from
+ * `/api/daily-analysis/profile`) so serverless intelligence calls skip 6-12 redundant
+ * full-table profiling queries when switching dates or presets.
+ */
+function sanitizeForwardedTableProfile(raw: unknown, expectedTable: string): TableProfile | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const candidate = raw as Partial<TableProfile>;
+  if (candidate.name !== expectedTable) return undefined;
+  if (typeof candidate.schema !== "string" || !isValidIdentifier(candidate.schema)) return undefined;
+  if (!Array.isArray(candidate.columns) || candidate.columns.length === 0 || candidate.columns.length > 200) {
+    return undefined;
+  }
+  for (const col of candidate.columns) {
+    if (!col || typeof col !== "object" || typeof col.name !== "string" || !isValidIdentifier(col.name)) {
+      return undefined;
+    }
+  }
+  if (!candidate.freshness || typeof candidate.freshness !== "object") return undefined;
+  return candidate as TableProfile;
+}
 
 export async function POST(request: NextRequest) {
   const access = await readDailyAnalysisSession(request, true);
@@ -107,6 +134,10 @@ export async function POST(request: NextRequest) {
     ? body.alertRules as Partial<AlertRules>
     : undefined;
 
+  const precomputedTableProfile = body.fresh === true
+    ? undefined
+    : sanitizeForwardedTableProfile(body.tableProfile, table);
+
   try {
     const result = await runUnifiedDailyAnalysisForSession(access.session, table, {
       domainId,
@@ -125,7 +156,7 @@ export async function POST(request: NextRequest) {
       expectedCadence,
       enabledTools,
       alertRules
-    });
+    }, precomputedTableProfile);
 
     return access.applyCookie(NextResponse.json(
       { intelligence: result },

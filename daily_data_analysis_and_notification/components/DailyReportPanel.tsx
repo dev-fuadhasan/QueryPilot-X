@@ -156,15 +156,21 @@ export default function DailyReportPanel({
     scheduledTime: string;
     timezone: string;
   }) {
-    const check = validateScheduleFormInput({
-      frequency: next.frequency,
-      scheduledTime: next.scheduledTime,
-      timezone: next.timezone,
-      selectedDataset: selectedDataset || settings?.selectedDataset || null,
-      autoReportEnabled: next.autoReportEnabled
-    });
-    if (!check.valid) {
-      setValidationError(check.error);
+    const effectiveDataset = selectedDataset || settings?.selectedDataset || null;
+    if (effectiveDataset) {
+      const check = validateScheduleFormInput({
+        frequency: next.frequency,
+        scheduledTime: next.scheduledTime,
+        timezone: next.timezone,
+        selectedDataset: effectiveDataset,
+        autoReportEnabled: next.autoReportEnabled
+      });
+      if (!check.valid) {
+        setValidationError(check.error);
+        return;
+      }
+    } else if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(next.scheduledTime)) {
+      setValidationError("Generation time must use 24-hour HH:mm format.");
       return;
     }
     setValidationError(null);

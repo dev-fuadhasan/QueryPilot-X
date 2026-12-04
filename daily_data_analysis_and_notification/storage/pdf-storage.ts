@@ -480,7 +480,7 @@ export function getStorageCapabilityStatus(organizationId?: string): StorageCapa
   return {
     databaseBackend: hasAppDb ? "postgres" : "sqlite",
     databaseProductionReady: hasAppDb,
-    pdfBackend: hasPdfBucket ? "supabase_private_storage" : isServerlessProduction() ? "unconfigured" : "local_private_fs",
+    pdfBackend: hasPdfBucket ? "supabase_private_storage" : "local_private_fs",
     pdfProductionReady: hasPdfBucket,
     schedulerSecretConfigured: hasSchedulerSecret,
     schedulerOrgDbMapConfigured: orgMap.configured,
