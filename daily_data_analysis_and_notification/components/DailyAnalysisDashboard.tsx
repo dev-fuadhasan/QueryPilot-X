@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, Clock } from "lucide-react";
-import type { BusinessDomainId, DatabaseProfile } from "../profiler/types";
+import type { BusinessDomainId, DatabaseProfile, TableProfile } from "../profiler/types";
 import type { ComparisonPreset } from "../metrics/types";
 import type { ReportArchiveComparisonResult, UnifiedDailyAnalysisResult } from "../intelligence/types";
 import { DEFAULT_ALERT_RULES, sanitizeAlertRules, type AlertRules } from "../notifications";
@@ -31,6 +31,45 @@ type Props = { onBack: () => void };
 const READ_ALERTS_KEY = "querypilot.dailyAnalysis.readAlertIds";
 const LAST_DATASET_KEY = "querypilot.dailyAnalysis.lastDataset";
 const RECIPIENT_EMAIL_KEY = "querypilot.dailyAnalysis.recipientEmail";
+const SCHEDULE_PREFS_KEY = "querypilot.dailyAnalysis.schedulePrefs";
+const CLIENT_INTEL_CACHE_TTL_MS = 2 * 60 * 1000;
+
+type SavedSchedulePrefs = {
+  autoReportEnabled: boolean;
+  frequency: ReportFrequency;
+  scheduledTime: string;
+  timezone: string;
+};
+
+function loadSavedSchedulePrefs(): SavedSchedulePrefs | null {
+  try {
+    const raw = localStorage.getItem(SCHEDULE_PREFS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedSchedulePrefs>;
+    if (typeof parsed.autoReportEnabled !== "boolean") return null;
+    const freq: ReportFrequency = parsed.frequency === "weekly" || parsed.frequency === "monthly" ? parsed.frequency : "daily";
+    const time = typeof parsed.scheduledTime === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(parsed.scheduledTime)
+      ? parsed.scheduledTime
+      : "00:15";
+    const tz = typeof parsed.timezone === "string" && parsed.timezone.trim() ? parsed.timezone.trim() : "Asia/Dhaka";
+    return {
+      autoReportEnabled: parsed.autoReportEnabled,
+      frequency: freq,
+      scheduledTime: time,
+      timezone: tz
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalSchedulePrefs(prefs: SavedSchedulePrefs) {
+  try {
+    localStorage.setItem(SCHEDULE_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function loadSavedRecipientEmail(): string {
   try {
@@ -179,6 +218,9 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
   const lastScheduledCheckKeyRef = useRef<string>("");
   const runningScheduledRef = useRef(false);
   const pdfCacheRef = useRef<Map<string, { base64: string; filename: string }>>(new Map());
+  const profileRef = useRef<DatabaseProfile | null>(null);
+  const intelCacheRef = useRef<Map<string, { value: UnifiedDailyAnalysisResult; expiresAt: number }>>(new Map());
+  const intelAbortRef = useRef<AbortController | null>(null);
 
   const timezone = settings?.timezone || "Asia/Dhaka";
   const alertRules: AlertRules = useMemo(
@@ -239,6 +281,7 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         throw new Error(data.error || "Could not profile the connected database.");
       }
       const nextProfile = data.profile as DatabaseProfile;
+      profileRef.current = nextProfile;
       setProfile(nextProfile);
 
       const tables = nextProfile.tables || [];
@@ -277,18 +320,54 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
     latestAvailableDate?: string | null;
     periodStart?: string;
     periodEnd?: string;
+    tableProfile?: TableProfile | null;
     fresh?: boolean;
   }) => {
     if (!params.table) return;
     saveLastDataset(params.table);
+    const hasManualPeriod = Boolean(params.periodStart && params.periodEnd);
+    const cacheKey = [
+      params.table,
+      params.preset,
+      hasManualPeriod ? `${params.periodStart}..${params.periodEnd}` : "auto",
+      params.tz,
+      JSON.stringify(params.overrides || {})
+    ].join("|");
+
+    if (params.fresh) {
+      intelCacheRef.current.clear();
+    } else {
+      const hit = intelCacheRef.current.get(cacheKey);
+      if (hit && Date.now() <= hit.expiresAt) {
+        intelSeqRef.current += 1;
+        intelAbortRef.current?.abort();
+        setIntelligence(hit.value);
+        setIntelligenceError(null);
+        if (hit.value.domainId) {
+          setSelectedDomain(hit.value.domainId);
+        }
+        setLastRefreshedAt(hit.value.generatedAt || new Date().toISOString());
+        setLoadingIntelligence(false);
+        return;
+      }
+    }
+
+    intelAbortRef.current?.abort();
+    const controller = new AbortController();
+    intelAbortRef.current = controller;
+
     const seq = ++intelSeqRef.current;
     setLoadingIntelligence(true);
     setIntelligenceError(null);
-    const hasManualPeriod = Boolean(params.periodStart && params.periodEnd);
+    const forwardedProfile = params.fresh
+      ? undefined
+      : (params.tableProfile || profileRef.current?.tables.find(t => t.name === params.table) || undefined);
+
     try {
       const response = await fetch("/api/daily-analysis/intelligence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           table: params.table,
           timezone: params.tz,
@@ -299,7 +378,8 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
           anchorToDatasetDates: !hasManualPeriod,
           fresh: params.fresh === true,
           overrides: Object.keys(params.overrides).length ? params.overrides : undefined,
-          alertRules: params.rules
+          alertRules: params.rules,
+          ...(forwardedProfile ? { tableProfile: forwardedProfile } : {})
         })
       });
       const data = await response.json();
@@ -308,13 +388,21 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         throw new Error(data.error || "Could not run Smart Data Understanding analysis.");
       }
       const nextIntel = data.intelligence as UnifiedDailyAnalysisResult;
+      intelCacheRef.current.set(cacheKey, {
+        value: nextIntel,
+        expiresAt: Date.now() + CLIENT_INTEL_CACHE_TTL_MS
+      });
+      if (intelCacheRef.current.size > 24) {
+        const oldestKey = intelCacheRef.current.keys().next().value;
+        if (oldestKey) intelCacheRef.current.delete(oldestKey);
+      }
       setIntelligence(nextIntel);
       if (nextIntel.domainId) {
         setSelectedDomain(nextIntel.domainId);
       }
       setLastRefreshedAt(nextIntel.generatedAt || new Date().toISOString());
     } catch (error) {
-      if (seq !== intelSeqRef.current) return;
+      if (controller.signal.aborted || seq !== intelSeqRef.current) return;
       setIntelligenceError(error instanceof Error ? error.message : "Could not run Smart Data Understanding analysis.");
     } finally {
       if (seq === intelSeqRef.current) {
@@ -371,7 +459,39 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
 
       if (settingsData?.settings) {
         const loaded = settingsData.settings as PersistentDailySettings;
-        setSettings(loaded);
+        const localSchedulePrefs = loadSavedSchedulePrefs();
+        // Keep the user's last selected enabled/disabled schedule choice even if a cold serverless container reset /tmp
+        const effectiveSettings: PersistentDailySettings = (!settingsData.persisted && localSchedulePrefs)
+          ? {
+              ...loaded,
+              autoReportEnabled: localSchedulePrefs.autoReportEnabled,
+              frequency: localSchedulePrefs.frequency,
+              scheduledTime: localSchedulePrefs.scheduledTime,
+              timezone: localSchedulePrefs.timezone
+            }
+          : loaded;
+
+        setSettings(effectiveSettings);
+        saveLocalSchedulePrefs({
+          autoReportEnabled: effectiveSettings.autoReportEnabled,
+          frequency: effectiveSettings.frequency,
+          scheduledTime: effectiveSettings.scheduledTime,
+          timezone: effectiveSettings.timezone
+        });
+        if (!settingsData.persisted && localSchedulePrefs) {
+          void fetch("/api/daily-analysis/settings", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              autoReportEnabled: localSchedulePrefs.autoReportEnabled,
+              frequency: localSchedulePrefs.frequency,
+              scheduledTime: localSchedulePrefs.scheduledTime,
+              timezone: localSchedulePrefs.timezone,
+              selectedDomain: effectiveSettings.selectedDomain,
+              selectedDataset: effectiveSettings.selectedDataset || cachedLastTable || null
+            })
+          }).catch(() => undefined);
+        }
         setStorageStatus(settingsData.storageStatus || null);
         setScheduleSummary(settingsData.scheduleSummary || null);
         if (typeof settingsData.emailServiceConfigured === "boolean") {
@@ -391,11 +511,11 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
             }).catch(() => undefined);
           }
         }
-        initialDomain = loaded.selectedDomain || "sales_ecommerce";
-        initialTable = loaded.selectedDataset || initialTable;
-        initialOverrides = loaded.columnOverrides || {};
-        initialTz = loaded.timezone || "Asia/Dhaka";
-        initialRules = sanitizeAlertRules(loaded.alertRules || DEFAULT_ALERT_RULES);
+        initialDomain = effectiveSettings.selectedDomain || "sales_ecommerce";
+        initialTable = effectiveSettings.selectedDataset || initialTable;
+        initialOverrides = effectiveSettings.columnOverrides || {};
+        initialTz = effectiveSettings.timezone || "Asia/Dhaka";
+        initialRules = sanitizeAlertRules(effectiveSettings.alertRules || DEFAULT_ALERT_RULES);
         setSelectedDomain(initialDomain);
         if (initialTable) setSelectedDataset(initialTable);
         setColumnOverrides(initialOverrides);
@@ -489,11 +609,11 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
 
   async function handleDatasetChange(nextTable: string) {
     if (nextTable === selectedDataset) return;
-    resetStaleResults();
     setSelectedDataset(nextTable);
     setColumnOverrides({});
     setManualPeriodStart("");
     setManualPeriodEnd("");
+    setIntelligenceError(null);
     const profiledTable = availableTables.find(t => t.name === nextTable) || null;
     const autoDomain = profile?.tableUnderstandings?.[nextTable]?.domainId || selectedDomain;
     if (autoDomain !== selectedDomain) {
@@ -507,6 +627,7 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         overrides: {},
         tz: timezone,
         rules: alertRules,
+        tableProfile: profiledTable,
         latestAvailableDate: profiledTable?.freshness.latestDate || null
       });
     }
@@ -667,6 +788,9 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
     scheduledTime: string;
     timezone: string;
   }) {
+    // Persist user's last choice immediately so reloads/cold starts never flip it back
+    saveLocalSchedulePrefs(payload);
+    setSettings(prev => (prev ? { ...prev, ...payload } : prev));
     setSavingSchedule(true);
     setSaveFeedback(null);
     try {
@@ -686,6 +810,12 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
       }
       const savedSettings = data.settings as PersistentDailySettings;
       setSettings(savedSettings);
+      saveLocalSchedulePrefs({
+        autoReportEnabled: savedSettings.autoReportEnabled,
+        frequency: savedSettings.frequency,
+        scheduledTime: savedSettings.scheduledTime,
+        timezone: savedSettings.timezone
+      });
       if (data.storageStatus) setStorageStatus(data.storageStatus as StorageCapabilityStatus);
       if (data.scheduleSummary) setScheduleSummary(data.scheduleSummary as ScheduleRuntimeSummary);
       lastScheduledCheckKeyRef.current = "";
@@ -720,7 +850,19 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
       const response = await fetch("/api/daily-analysis/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipientEmail: cleaned })
+        body: JSON.stringify({
+          recipientEmail: cleaned,
+          ...(settings
+            ? {
+                autoReportEnabled: settings.autoReportEnabled,
+                frequency: settings.frequency,
+                scheduledTime: settings.scheduledTime,
+                timezone: settings.timezone,
+                selectedDomain,
+                selectedDataset: selectedDataset || settings.selectedDataset || null
+              }
+            : {})
+        })
       });
       const data = await response.json();
       if (!response.ok) {
@@ -910,7 +1052,19 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
       const response = await fetch("/api/daily-analysis/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ alertRules: cleaned })
+        body: JSON.stringify({
+          alertRules: cleaned,
+          ...(settings
+            ? {
+                autoReportEnabled: settings.autoReportEnabled,
+                frequency: settings.frequency,
+                scheduledTime: settings.scheduledTime,
+                timezone: settings.timezone,
+                selectedDomain,
+                selectedDataset: selectedDataset || settings.selectedDataset || null
+              }
+            : {})
+        })
       });
       const data = await response.json();
       if (response.ok && data.settings) {

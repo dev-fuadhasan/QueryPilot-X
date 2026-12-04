@@ -53,6 +53,8 @@ import type {
 
 const DEFAULT_TIMEZONE = "Asia/Dhaka";
 const MAX_SCOPED_ROWS = 25_000;
+const FULL_TABLE_CACHE_ROW_CAP = 3_500;
+const SAFE_SCOPED_DETAIL_ROW_CAP = 6_000;
 
 export const PRIMARY_DATE_ROLE_BY_DOMAIN: Record<BusinessDomainId, string> = {
   sales_ecommerce: "transactionDate",
@@ -993,7 +995,7 @@ function isTextStoredDateColumn(tableProfile: TableProfile, dateColumn: string):
   return Boolean(meta.temporalStats?.inferredFromText || dt.includes("text") || dt.includes("char"));
 }
 
-function buildSafeDateRangePredicate(
+export function buildSafeDateRangePredicate(
   tableProfile: TableProfile,
   dateColumn: string,
   qDate: string,
@@ -1087,13 +1089,30 @@ export function buildDatabaseAggregateFallbackSql(
     }
   }
 
+  const addedNumericCols = new Set<string>();
+  const addNumericSum = (colName: string) => {
+    if (colName === dateColumn || addedNumericCols.has(colName) || !allowedCols.has(colName)) return;
+    const meta = colMetaByName.get(colName);
+    if (!meta || meta.category !== "numeric") return;
+    const qCol = quoteIdentifier(colName, allowedCols);
+    const dt = meta.rawDataType.toLowerCase();
+    const isNativeNumeric = /int|numeric|decimal|real|double|float|money/.test(dt);
+    const sumExpr = isNativeNumeric
+      ? `COALESCE(SUM(${qCol}::double precision), 0)`
+      : `COALESCE(SUM(CASE WHEN TRIM(CAST(${qCol} AS TEXT)) ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN CAST(TRIM(CAST(${qCol} AS TEXT)) AS DOUBLE PRECISION) ELSE 0 END), 0)`;
+    selectParts.push(`${sumExpr} AS ${qCol}`);
+    addedNumericCols.add(colName);
+  };
+
   for (const assignment of Object.values(understanding.roleAssignments)) {
-    if (assignment.columnName === dateColumn) continue;
-    if (!allowedCols.has(assignment.columnName)) continue;
-    const meta = colMetaByName.get(assignment.columnName);
-    if (!meta || meta.category !== "numeric") continue;
-    const qCol = quoteIdentifier(assignment.columnName, allowedCols);
-    selectParts.push(`COALESCE(SUM(${qCol}::double precision), 0) AS ${qCol}`);
+    addNumericSum(assignment.columnName);
+  }
+  // Include additional safe numeric dataset columns (up to 12 total) so custom/unmapped large datasets aggregate cleanly
+  for (const col of tableProfile.columns) {
+    if (addedNumericCols.size >= 12) break;
+    if (col.category === "numeric" && !col.isSensitive && col.supported) {
+      addNumericSum(col.name);
+    }
   }
 
   const whereParts = [predicate];
@@ -1105,7 +1124,7 @@ export function buildDatabaseAggregateFallbackSql(
     }
   }
 
-  return `SELECT ${selectParts.join(", ")} FROM ${qualified} WHERE ${whereParts.join(" AND ")} GROUP BY ${dateGroupExpr} ORDER BY ${dateGroupExpr} ASC LIMIT 1000`;
+  return `SELECT ${selectParts.join(", ")} FROM ${qualified} WHERE ${whereParts.join(" AND ")} GROUP BY ${dateGroupExpr} ORDER BY ${dateGroupExpr} ASC LIMIT 3660`;
 }
 
 function buildPreviousActiveDateSql(
@@ -1334,28 +1353,36 @@ export async function runDynamicAnalysisWithExecutor(
 
   if (cachedRows) {
     rows = cachedRows;
-  } else if (cacheKey && tableProfile.rowCount > 0 && tableProfile.rowCount <= MAX_SCOPED_ROWS) {
-    // Table safely fits within MAX_SCOPED_ROWS: fetch all safe columns in 1 single query
-    // (skipping the extra COUNT(*) precheck!) and cache for instant Reference Period & PDF reuse.
+  } else if (cacheKey && tableProfile.rowCount > 0 && tableProfile.rowCount <= FULL_TABLE_CACHE_ROW_CAP) {
+    // Small/medium table (<= 3,500 rows): fetch all safe columns in 1 single fast query
+    // and cache for instant Reference Period & PDF reuse.
     const allSafeCols = getSafeDatasetColumns(tableProfile);
     const colsToFetch = allSafeCols.length > 0 ? allSafeCols : safeColumns;
     const allowedTables = new Set([tableProfile.name]);
     const allowedCols = new Set(colsToFetch);
     const qualified = quoteQualifiedTable(tableProfile.schema, tableProfile.name, allowedTables);
     const quotedCols = colsToFetch.map(col => quoteIdentifier(col, allowedCols));
-    const singlePassSql = `SELECT ${quotedCols.join(", ")} FROM ${qualified} LIMIT ${MAX_SCOPED_ROWS}`;
-    rows = await executor(singlePassSql);
-    setCachedTableRows({
-      sessionKey: cacheKey,
-      tableName: tableProfile.name,
-      columns: colsToFetch,
-      windowStart: null,
-      windowEnd: null,
-      isFullTable: true,
-      rows
-    });
+    const singlePassSql = `SELECT ${quotedCols.join(", ")} FROM ${qualified} LIMIT ${FULL_TABLE_CACHE_ROW_CAP}`;
+    try {
+      rows = await executor(singlePassSql);
+      setCachedTableRows({
+        sessionKey: cacheKey,
+        tableName: tableProfile.name,
+        columns: colsToFetch,
+        windowStart: null,
+        windowEnd: null,
+        isFullTable: true,
+        rows
+      });
+    } catch {
+      // Resilient fallback to lightweight DB-side daily aggregation if full-row payload fails
+      executionMode = "database_aggregate";
+      extraWarnings.push("Used database-side daily aggregation for fast, reliable analysis.");
+      const aggSql = buildDatabaseAggregateFallbackSql(tableProfile, understanding, dateColumn, windowStart, windowEnd);
+      rows = await executor(aggSql);
+    }
   } else {
-    // Check scoped row count first to avoid loading huge tables (>25,000 rows) into memory
+    // Check scoped row count first to keep large datasets & wide date ranges fast and crash-free
     let windowRowCount = tableProfile.rowCount;
     try {
       const countSql = buildWindowCountSql(tableProfile, dateColumn, windowStart, windowEnd);
@@ -1365,27 +1392,40 @@ export async function runDynamicAnalysisWithExecutor(
         windowRowCount = parsedCount;
       }
     } catch {
-      extraWarnings.push("Window row-count precheck could not be executed; applying bounded read-only limit.");
+      extraWarnings.push("Window row-count precheck could not be executed; applying database-side aggregation for safety.");
+      windowRowCount = MAX_SCOPED_ROWS + 1;
     }
 
-    if (windowRowCount > MAX_SCOPED_ROWS) {
+    if (windowRowCount > SAFE_SCOPED_DETAIL_ROW_CAP) {
       executionMode = "database_aggregate";
-      extraWarnings.push(`Window contains ${windowRowCount.toLocaleString("en-US")} rows (above ${MAX_SCOPED_ROWS.toLocaleString("en-US")} detail cap); used database-side daily aggregation for safety and performance.`);
+      if (windowRowCount > MAX_SCOPED_ROWS) {
+        extraWarnings.push(`Window contains ${windowRowCount.toLocaleString("en-US")} rows (above ${MAX_SCOPED_ROWS.toLocaleString("en-US")} detail cap); used database-side daily aggregation for safety and performance.`);
+      } else {
+        extraWarnings.push(`Window contains ${windowRowCount.toLocaleString("en-US")} rows; used database-side daily aggregation for fast response.`);
+      }
       const aggSql = buildDatabaseAggregateFallbackSql(tableProfile, understanding, dateColumn, windowStart, windowEnd);
       rows = await executor(aggSql);
     } else if (windowRowCount > 0) {
-      const scopedSql = buildScopedColumnsQuerySql(tableProfile, safeColumns, dateColumn, windowStart, windowEnd, MAX_SCOPED_ROWS);
-      rows = await executor(scopedSql);
-      if (cacheKey) {
-        setCachedTableRows({
-          sessionKey: cacheKey,
-          tableName: tableProfile.name,
-          columns: safeColumns,
-          windowStart,
-          windowEnd,
-          isFullTable: false,
-          rows
-        });
+      const scopedSql = buildScopedColumnsQuerySql(tableProfile, safeColumns, dateColumn, windowStart, windowEnd, SAFE_SCOPED_DETAIL_ROW_CAP);
+      try {
+        rows = await executor(scopedSql);
+        if (cacheKey) {
+          setCachedTableRows({
+            sessionKey: cacheKey,
+            tableName: tableProfile.name,
+            columns: safeColumns,
+            windowStart,
+            windowEnd,
+            isFullTable: false,
+            rows
+          });
+        }
+      } catch {
+        // Automatic fallback to DB-side daily aggregation if wide-range detail query exceeds payload/timeout limits
+        executionMode = "database_aggregate";
+        extraWarnings.push("Large date range exceeded detail fetch budget; automatically switched to database-side daily aggregation.");
+        const aggSql = buildDatabaseAggregateFallbackSql(tableProfile, understanding, dateColumn, windowStart, windowEnd);
+        rows = await executor(aggSql);
       }
     }
   }

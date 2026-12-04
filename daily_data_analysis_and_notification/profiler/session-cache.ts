@@ -70,7 +70,7 @@ export async function queryPostgresPooled(
   const client = await pool.connect();
   try {
     await client.query("BEGIN READ ONLY");
-    await client.query("SET LOCAL statement_timeout = '12000ms'");
+    await client.query("SET LOCAL statement_timeout = '25000ms'");
     const result = await client.query(sql);
     await client.query("ROLLBACK");
     return result.rows as Array<Record<string, unknown>>;

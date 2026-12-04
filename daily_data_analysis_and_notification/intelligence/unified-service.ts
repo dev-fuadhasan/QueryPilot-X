@@ -346,12 +346,18 @@ export async function runUnifiedDailyAnalysisWithExecutor(
 export async function runUnifiedDailyAnalysisForSession(
   session: Session,
   tableName: string,
-  options: UnifiedDailyAnalysisOptions
+  options: UnifiedDailyAnalysisOptions,
+  precomputedTableProfile?: TableProfile
 ): Promise<UnifiedDailyAnalysisResult> {
   const executor = createSessionQueryExecutor(session);
   const sessionCacheKey = options.sessionCacheKey ?? deriveSessionCacheKey(session);
-  return runUnifiedDailyAnalysisWithExecutor(executor, tableName, {
-    ...options,
-    sessionCacheKey
-  });
+  return runUnifiedDailyAnalysisWithExecutor(
+    executor,
+    tableName,
+    {
+      ...options,
+      sessionCacheKey
+    },
+    precomputedTableProfile
+  );
 }
