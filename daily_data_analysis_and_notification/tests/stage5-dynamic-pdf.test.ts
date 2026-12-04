@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { inflateSync } from "node:zlib";
 import Database from "better-sqlite3";
 import { profileRowsSnapshot, type BusinessDomainId, type ReadOnlyQueryExecutor } from "../profiler";
 import {
@@ -568,4 +569,87 @@ test("High-volume (>25,000 rows) database-aggregated Root Cause Analysis renders
   });
   assertValidPdfBuffer(buffer);
   assert.ok(pdfPageCount(buffer) >= 2);
+});
+
+function extractDecompressedPdfStreams(buffer: Buffer): string[] {
+  const raw = buffer.toString("latin1");
+  const streams: string[] = [];
+  const regex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(raw)) !== null) {
+    const chunk = Buffer.from(match[1], "latin1");
+    let decoded: string;
+    try {
+      decoded = inflateSync(chunk).toString("latin1");
+    } catch {
+      decoded = match[1];
+    }
+    // Merge PDFKit kerning-split hex chunks (<50> 20 <6167652031> -> <506167652031>) before decoding
+    const mergedHex = decoded.replace(/>\s*-?\d+(?:\.\d+)?\s*</g, "");
+    const withDecodedHex = mergedHex.replace(/<([0-9a-fA-F]{2,})>/g, (_m, hex: string) => {
+      if (hex.length % 2 !== 0) return _m;
+      return Buffer.from(hex, "hex").toString("latin1");
+    });
+    streams.push(withDecodedHex);
+  }
+  return streams;
+}
+
+test("PDF never spawns blank pages from footer overflow and contains no garbled arrow glyphs", async () => {
+  const rows = [
+    { order_id: "O-1", order_date: "2026-11-20", product_name: "Laptop", category: "Electronics", region: "Dhaka", sales_channel: "Web", quantity: 5, total_revenue: 28608.37, unit_cost: 60000, discount_amount: 1.08, order_status: "Completed" },
+    { order_id: "O-2", order_date: "2026-11-21", product_name: "Laptop", category: "Electronics", region: "Dhaka", sales_channel: "Web", quantity: 3, total_revenue: 19328.01, unit_cost: 37717.45, discount_amount: 0.59, order_status: "Completed" }
+  ];
+  const tableProfile = profileRowsSnapshot({
+    name: "data_set_2",
+    columns: [
+      { name: "order_id", dataType: "text" },
+      { name: "order_date", dataType: "date" },
+      { name: "product_name", dataType: "text" },
+      { name: "category", dataType: "text" },
+      { name: "region", dataType: "text" },
+      { name: "sales_channel", dataType: "text" },
+      { name: "quantity", dataType: "integer" },
+      { name: "total_revenue", dataType: "numeric" },
+      { name: "unit_cost", dataType: "numeric" },
+      { name: "discount_amount", dataType: "numeric" },
+      { name: "order_status", dataType: "text" }
+    ]
+  }, rows);
+
+  const unified = runUnifiedDailyAnalysisFromRows(tableProfile, rows, {
+    domainId: "sales_ecommerce",
+    periodStart: "2026-11-21",
+    periodEnd: "2026-11-21",
+    comparisonPreset: "previous_day"
+  });
+
+  const buffer = await renderDynamicAnalysisPdf({
+    metadata: makeMeta({ datasetTable: "data_set_2" }),
+    unified
+  });
+  assertValidPdfBuffer(buffer);
+
+  const actualPages = pdfPageCount(buffer);
+  const streams = extractDecompressedPdfStreams(buffer);
+  const combined = streams.join("\n");
+
+  // Extract every "Page N" footer marker; actual PDF page count must match exact highest Page N (zero blank pages!)
+  const pageNumbers = [...combined.matchAll(/Page\s+(\d+)/g)].map(m => Number(m[1]));
+  assert.ok(pageNumbers.length > 0, "Expected Page N footers in PDF streams");
+  const maxFooterPage = Math.max(...pageNumbers);
+  assert.equal(
+    actualPages,
+    maxFooterPage,
+    `PDF has ${actualPages} actual pages but only ${maxFooterPage} content pages (${actualPages - maxFooterPage} blank page(s) detected)`
+  );
+
+  // Every single page stream must have substantial drawing operations (not an empty/footer-only page)
+  assert.equal(streams.length, actualPages, "Each page must correspond to a single content stream");
+  for (let i = 0; i < streams.length; i += 1) {
+    assert.ok(streams[i].length > 500, `Page ${i + 1} content stream is unexpectedly sparse (${streams[i].length} bytes)`);
+  }
+
+  // Zero garbled WinAnsi Unicode arrow bytes
+  assert.doesNotMatch(combined, /%[\u00b2\u00bc]|![\u2018\u201c]/);
 });

@@ -49,9 +49,23 @@ function safeNum(value: number | null | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
+function sanitizePdfText(value: string): string {
+  return value
+    .replace(/▲\s*\+/g, "+")
+    .replace(/▲\s*/g, "+")
+    .replace(/▼\s*-/g, "-")
+    .replace(/▼\s*/g, "-")
+    .replace(/↑\s*(\d)/g, "+$1")
+    .replace(/↓\s*(\d)/g, "-$1")
+    .replace(/↑/g, "UP")
+    .replace(/↓/g, "DOWN")
+    .replace(/→/g, "->")
+    .replace(/←/g, "<-");
+}
+
 function cleanText(value: string | null | undefined, maxLen = 400): string {
   if (!value) return "";
-  const cleaned = String(value).replace(/\s+/g, " ").trim();
+  const cleaned = sanitizePdfText(String(value).replace(/\s+/g, " ").trim());
   return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1)}…` : cleaned;
 }
 
@@ -108,16 +122,17 @@ class PdfLayoutCursor {
 
   text(content: string, x: number, y: number, style: TextStyle = {}): void {
     const { font, fontSize, fillColor, ...rest } = style;
+    const safeContent = sanitizePdfText(content);
     this.doc
       .font(font || "Helvetica")
       .fontSize(fontSize || 9)
       .fillColor(fillColor || COLORS.ink)
-      .text(content, x, y, rest);
+      .text(safeContent, x, y, rest);
   }
 
   measureHeight(content: string, width: number, fontSize = 8.5, font = "Helvetica", lineGap = 2): number {
     this.doc.font(font).fontSize(fontSize);
-    return this.doc.heightOfString(content, { width, lineGap });
+    return this.doc.heightOfString(sanitizePdfText(content), { width, lineGap });
   }
 
   drawSectionHeading(title: string, subtitle?: string): void {
@@ -175,7 +190,7 @@ class PdfLayoutCursor {
   }
 
   private drawRunningFooter(): void {
-    const footerY = PAGE_HEIGHT - 46;
+    const footerY = PAGE_HEIGHT - 36;
     this.doc.moveTo(MARGIN, footerY - 6).lineTo(PAGE_WIDTH - MARGIN, footerY - 6).strokeColor(COLORS.border).lineWidth(0.6).stroke();
     this.text(
       cleanText(`QueryPilot X · Confidential · ${this.meta.organizationLabel} · Report ${this.meta.reportId.slice(0, 12)}`, 88),
@@ -271,7 +286,7 @@ function renderCoverPage(cursor: PdfLayoutCursor, input: DynamicPdfReportInput):
       cursor.text(cleanText(kpi.name, 26), x + 8, cursor.y + 8, { fontSize: 7.5, fillColor: COLORS.muted, width: boxW - 16, ellipsis: true, lineBreak: false });
       cursor.text(kpi.formattedValue || "—", x + 8, cursor.y + 23, { font: "Helvetica-Bold", fontSize: 12, fillColor: COLORS.navy, width: boxW - 16, ellipsis: true, lineBreak: false });
       const deltaStr = kpi.changePercent !== null
-        ? `${kpi.changePercent >= 0 ? "▲ +" : "▼ "}${kpi.changePercent.toFixed(1)}%`
+        ? `${kpi.changePercent >= 0 ? "+" : ""}${kpi.changePercent.toFixed(1)}%`
         : "No comparison";
       const deltaColor = kpi.changePercent === null ? COLORS.muted : kpi.changePercent >= 0 ? COLORS.green : COLORS.red;
       cursor.text(deltaStr, x + 8, cursor.y + 44, { font: "Helvetica-Bold", fontSize: 7.5, fillColor: deltaColor, width: boxW - 16, lineBreak: false });
@@ -439,7 +454,7 @@ function renderKpiCards(cursor: PdfLayoutCursor, metrics: MetricResult[], sectio
       let indColor = COLORS.muted;
       if (m.changePercent !== null) {
         const up = m.changePercent >= 0;
-        indicator = `${up ? "▲ +" : "▼ "}${m.changePercent.toFixed(1)}%`;
+        indicator = `${up ? "+" : ""}${m.changePercent.toFixed(1)}%`;
         const improved = m.polarity === "lower_is_better" ? !up : up;
         indColor = m.polarity === "neutral" ? COLORS.blue : improved ? COLORS.green : COLORS.red;
       } else if (m.comparisonValue === 0) {
@@ -1115,7 +1130,7 @@ function renderArchivedComparisonSection(cursor: PdfLayoutCursor, cmp: ReportArc
 export async function renderDynamicAnalysisPdf(input: DynamicPdfReportInput): Promise<Buffer> {
   const doc = new PDFDocument({
     size: "A4",
-    margin: MARGIN,
+    margins: { top: 0, bottom: 0, left: 0, right: 0 },
     autoFirstPage: false,
     info: {
       Title: `QueryPilot X - ${input.metadata.domainName} Report (${input.metadata.periodLabel})`,
