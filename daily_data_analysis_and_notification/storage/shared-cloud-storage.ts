@@ -23,6 +23,7 @@ import type {
 type StoredSettingsEnvelope = {
   settings: PersistentDailySettings;
   cursors?: Partial<Record<ReportFrequency, string>>;
+  recipientEmail?: string;
   updatedAt: string;
 };
 
@@ -147,12 +148,17 @@ export async function loadSharedSettingsEnvelope(userId: string): Promise<Stored
 export async function saveSharedSettingsEnvelope(
   userId: string,
   settings: PersistentDailySettings,
-  cursors?: Partial<Record<ReportFrequency, string>>
+  cursors?: Partial<Record<ReportFrequency, string>>,
+  recipientEmail?: string
 ): Promise<StoredSettingsEnvelope> {
   const existing = await loadSharedSettingsEnvelope(userId);
+  const resolvedEmail = recipientEmail !== undefined
+    ? recipientEmail.trim()
+    : (existing?.recipientEmail || "");
   const envelope: StoredSettingsEnvelope = {
     settings,
     cursors: { ...(existing?.cursors || {}), ...(cursors || {}) },
+    ...(resolvedEmail ? { recipientEmail: resolvedEmail } : {}),
     updatedAt: new Date().toISOString()
   };
 

@@ -9,7 +9,8 @@ import {
   Clock,
   Download,
   FilePlus2,
-  FileText
+  FileText,
+  Mail
 } from "lucide-react";
 import type { ComparisonPreset } from "../metrics/types";
 import type {
@@ -48,6 +49,9 @@ type DailyReportPanelProps = {
   defaultComparisonPreset?: ComparisonPreset;
   loadingSettings: boolean;
   savingSchedule: boolean;
+  recipientEmail?: string;
+  emailServiceConfigured?: boolean;
+  savingEmail?: boolean;
   generatingPdf?: boolean;
   pdfGenerateError?: string | null;
   pdfGenerateNotice?: string | null;
@@ -59,6 +63,7 @@ type DailyReportPanelProps = {
     scheduledTime: string;
     timezone: string;
   }) => Promise<void>;
+  onSaveRecipientEmail?: (email: string) => Promise<void>;
   onGeneratePdf?: (payload: UnifiedPdfGenerateRequest) => Promise<void>;
   onDownloadPdf: (report: PersistentReportSummary) => Promise<void>;
 };
@@ -72,12 +77,16 @@ export default function DailyReportPanel({
   defaultComparisonPreset = "previous_30_days",
   loadingSettings,
   savingSchedule,
+  recipientEmail = "",
+  emailServiceConfigured = true,
+  savingEmail = false,
   generatingPdf = false,
   pdfGenerateError = null,
   pdfGenerateNotice = null,
   downloadingReportId,
   saveFeedback,
   onSaveSchedule,
+  onSaveRecipientEmail,
   onGeneratePdf,
   onDownloadPdf
 }: DailyReportPanelProps) {
@@ -85,6 +94,8 @@ export default function DailyReportPanel({
   const [scheduledTime, setScheduledTime] = useState<string>(settings?.scheduledTime || "00:15");
   const [timezone, setTimezone] = useState<string>(settings?.timezone || "Asia/Dhaka");
   const [autoReportEnabled, setAutoReportEnabled] = useState<boolean>(settings?.autoReportEnabled ?? true);
+  const [emailDraft, setEmailDraft] = useState<string>(recipientEmail);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [referencePreset, setReferencePreset] = useState<ComparisonPreset>(defaultComparisonPreset);
   const [manualStartDate, setManualStartDate] = useState<string>("");
   const [manualEndDate, setManualEndDate] = useState<string>("");
@@ -92,6 +103,10 @@ export default function DailyReportPanel({
   const [manualDateError, setManualDateError] = useState<string | null>(null);
 
   const timeSaveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setEmailDraft(recipientEmail);
+  }, [recipientEmail]);
 
   useEffect(() => {
     if (!settings) return;
@@ -202,6 +217,21 @@ export default function DailyReportPanel({
       scheduledTime,
       timezone: nextTimezone
     });
+  }
+
+  async function commitRecipientEmail(rawEmail: string) {
+    if (!onSaveRecipientEmail) return;
+    const cleaned = rawEmail.trim();
+    if (cleaned === recipientEmail.trim()) {
+      setEmailError(null);
+      return;
+    }
+    if (cleaned && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleaned)) {
+      setEmailError("Please enter a valid email address (e.g. saikat2day@gmail.com).");
+      return;
+    }
+    setEmailError(null);
+    await onSaveRecipientEmail(cleaned);
   }
 
   async function handleGeneratePdfClick() {
@@ -333,6 +363,57 @@ export default function DailyReportPanel({
                 </select>
               </div>
             </div>
+
+            {/* Delivery Email: every generated automatic & manual PDF is sent here as an attachment */}
+            {onSaveRecipientEmail && (
+              <div className={styles.fieldGroup}>
+                <label htmlFor="qp-report-email" className={styles.fieldLabel} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <Mail size={12} /> PDF Delivery Email
+                </label>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <input
+                    id="qp-report-email"
+                    type="email"
+                    className={styles.textInput}
+                    style={{ flex: "1 1 220px" }}
+                    placeholder="Enter recipient email (e.g. saikat2day@gmail.com)"
+                    value={emailDraft}
+                    disabled={savingEmail}
+                    onChange={event => {
+                      setEmailDraft(event.target.value);
+                      setEmailError(null);
+                    }}
+                    onBlur={() => void commitRecipientEmail(emailDraft)}
+                    onKeyDown={event => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void commitRecipientEmail(emailDraft);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    disabled={savingEmail || emailDraft.trim() === recipientEmail.trim()}
+                    onClick={() => void commitRecipientEmail(emailDraft)}
+                  >
+                    {savingEmail ? "Saving..." : "Save Email"}
+                  </button>
+                </div>
+                <span style={{ fontSize: 11, color: "var(--muted, #657c8a)" }}>
+                  {recipientEmail
+                    ? `Every generated PDF (automatic & manual) will be emailed as an attachment to ${recipientEmail}.${!emailServiceConfigured ? " (Configure RESEND_API_KEY in environment to activate live sending.)" : ""}`
+                    : "Set an email address to receive every generated PDF report automatically as an attachment."}
+                </span>
+                {emailError && (
+                  <div className={styles.errorBanner} role="alert" style={{ marginTop: 4 }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      <AlertCircle size={14} /> {emailError}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", fontSize: 11.5, color: "var(--muted, #657c8a)" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
