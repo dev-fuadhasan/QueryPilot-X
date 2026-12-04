@@ -21,20 +21,23 @@ import {
   Cloud,
   UploadCloud,
   Flame,
+  Mail,
   Play,
   Pause
 } from "lucide-react";
 import type { ChangeNotification, BusinessProfileType } from "../types";
 import { exportChangeNotificationsToCSV } from "../notification-service";
-import { evaluateChangeRisk, type RiskSeverity } from "../risk-engine";
+import { evaluateChangeRisk, meetsAlertThreshold, type RiskSeverity } from "../risk-engine";
 import { BUSINESS_PROFILES, detectBestProfile } from "../business-profiles";
 import IncidentForensicModal from "./IncidentForensicModal";
 import CloudArchivesModal from "./CloudArchivesModal";
 import SimulationStudioModal from "./SimulationStudioModal";
 
-const SNAPSHOT_KEY = "qp_table_snapshot_v2";
-const HISTORY_KEY = "qp_change_notifications_v2";
-const SEEN_HASHES_KEY = "qp_seen_hashes_v2";
+const SNAPSHOT_KEY_PREFIX = "qp_table_snapshot_v3";
+const HISTORY_KEY_PREFIX = "qp_change_notifications_v3";
+const SEEN_HASHES_KEY_PREFIX = "qp_seen_hashes_v3";
+const EMAIL_SETTINGS_KEY_PREFIX = "qp_email_settings_v2";
+const AUTO_DIGEST_KEY_PREFIX = "qp_auto_digest_v1";
 
 /**
  * Generates a stable, deterministic change hash for any value transition.
@@ -105,6 +108,97 @@ export default function FraudDetectionDashboard() {
   // Live Incident Simulation Studio State
   const [showSimulationStudio, setShowSimulationStudio] = useState(false);
 
+  // Automated Email Alert State
+  const [emailSettings, setEmailSettings] = useState<{
+    recipientEmail: string;
+    fraudAlertsEnabled: boolean;
+    dailyAnalysisEnabled?: boolean;
+    minSeverity: string;
+  } | null>(null);
+  const emailSettingsRef = useRef<{
+    recipientEmail: string;
+    fraudAlertsEnabled: boolean;
+    dailyAnalysisEnabled?: boolean;
+    minSeverity: string;
+  } | null>(null);
+  const workspaceKeyRef = useRef<string>("");
+  const [sendingDigest, setSendingDigest] = useState(false);
+  const [autoDigestEnabled, setAutoDigestEnabled] = useState(false);
+  const autoDigestEnabledRef = useRef(false);
+  const lastAutoDigestAtRef = useRef<number>(0);
+  const dispatchedEmailKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    autoDigestEnabledRef.current = autoDigestEnabled;
+  }, [autoDigestEnabled]);
+
+  const scopedKey = useCallback((prefix: string) => {
+    return workspaceKeyRef.current ? `${prefix}_${workspaceKeyRef.current}` : "";
+  }, []);
+
+  useEffect(() => {
+    emailSettingsRef.current = emailSettings;
+  }, [emailSettings]);
+
+  const getActiveEmailSettings = useCallback(() => {
+    if (emailSettingsRef.current?.recipientEmail) {
+      return emailSettingsRef.current;
+    }
+    const emailStorageKey = scopedKey(EMAIL_SETTINGS_KEY_PREFIX);
+    if (!emailStorageKey) return emailSettingsRef.current;
+    try {
+      const cached = localStorage.getItem(emailStorageKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.recipientEmail) {
+          emailSettingsRef.current = parsed;
+          return parsed as {
+            recipientEmail: string;
+            fraudAlertsEnabled: boolean;
+            dailyAnalysisEnabled?: boolean;
+            minSeverity: string;
+          };
+        }
+      }
+    } catch {
+      // Ignored
+    }
+    return emailSettingsRef.current;
+  }, [scopedKey]);
+
+  const dispatchEligibleAlertEmails = useCallback(
+    (incidents: ChangeNotification[]): number => {
+      const activeSettings = getActiveEmailSettings();
+      if (!activeSettings?.fraudAlertsEnabled || !activeSettings.recipientEmail) {
+        return 0;
+      }
+
+      const eligible = incidents.filter((d) => {
+        const sev = d.riskSeverity || d.riskAssessment?.severity || "LOW";
+        return (
+          meetsAlertThreshold(sev, activeSettings.minSeverity) &&
+          !dispatchedEmailKeysRef.current.has(d.id)
+        );
+      });
+
+      for (const inc of eligible) {
+        dispatchedEmailKeysRef.current.add(inc.id);
+        void fetch("/api/notifications/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "fraud-alert",
+            incident: inc,
+            recipientEmail: activeSettings.recipientEmail,
+          }),
+        }).catch(() => {});
+      }
+
+      return eligible.length;
+    },
+    [getActiveEmailSettings]
+  );
+
   // Change Notifications List
   const [notifications, setNotifications] = useState<ChangeNotification[]>([]);
   const [isLiveActive, setIsLiveActive] = useState(true);
@@ -131,68 +225,22 @@ export default function FraudDetectionDashboard() {
     }
   }, []);
 
-  // Load existing notifications and seen hashes from localStorage on mount
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(HISTORY_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored) as ChangeNotification[];
-        if (Array.isArray(parsed)) {
-          const enriched = parsed.map((item) => {
-            if (!item.riskAssessment) {
-              const assessment = evaluateChangeRisk(
-                item.tableName,
-                item.columnName,
-                item.oldValue,
-                item.newValue,
-                item.timestamp
-              );
-              return {
-                ...item,
-                riskScore: assessment.score,
-                riskSeverity: assessment.severity,
-                riskAssessment: assessment,
-              };
-            }
-            return item;
-          });
-          setNotifications(enriched);
-          enriched.forEach((item) => {
-            if (item.id) seenHashesRef.current.add(item.id);
-          });
-        }
-      }
-
-      const storedHashes = localStorage.getItem(SEEN_HASHES_KEY);
-      if (storedHashes) {
-        const parsedHashes = JSON.parse(storedHashes);
-        if (Array.isArray(parsedHashes)) {
-          parsedHashes.forEach((h) => seenHashesRef.current.add(h));
-        }
-      }
-
-      const storedSnapshot = localStorage.getItem(SNAPSHOT_KEY);
-      if (storedSnapshot) {
-        snapshotRef.current = JSON.parse(storedSnapshot);
-      }
-    } catch {
-      // Ignored
-    }
-  }, []);
-
-  // Save notifications & seen hashes safely
+  // Save notifications & seen hashes safely (scoped per workspace)
   const persistNotifications = useCallback((items: ChangeNotification[]) => {
     setNotifications(items);
+    const histKey = scopedKey(HISTORY_KEY_PREFIX);
+    const hashKey = scopedKey(SEEN_HASHES_KEY_PREFIX);
+    if (!histKey || !hashKey) return;
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 500)));
+      localStorage.setItem(histKey, JSON.stringify(items.slice(0, 500)));
       localStorage.setItem(
-        SEEN_HASHES_KEY,
+        hashKey,
         JSON.stringify(Array.from(seenHashesRef.current).slice(-1000))
       );
     } catch {
       // Ignored
     }
-  }, []);
+  }, [scopedKey]);
 
   // Core Snapshot & Idempotent Diffing Engine
   const checkForChanges = useCallback(
@@ -381,12 +429,15 @@ export default function FraudDetectionDashboard() {
           }
         }
 
-        // Update baseline snapshot ref and localStorage
+        // Update baseline snapshot ref and scoped localStorage
         snapshotRef.current = currentSnapshot;
-        try {
-          localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(currentSnapshot));
-        } catch {
-          // Ignored
+        const snapKey = scopedKey(SNAPSHOT_KEY_PREFIX);
+        if (snapKey) {
+          try {
+            localStorage.setItem(snapKey, JSON.stringify(currentSnapshot));
+          } catch {
+            // Ignored
+          }
         }
 
         // Prepend new changes if any fresh ones were found
@@ -401,15 +452,23 @@ export default function FraudDetectionDashboard() {
               );
               setTimeout(() => setNewAlertNotice(null), 5000);
 
+              // Automated Resend Email Alert Dispatch based on configured Fraud Alert Threshold
+              dispatchEligibleAlertEmails(fresh);
+
               const combined = [...fresh, ...prev];
-              try {
-                localStorage.setItem(HISTORY_KEY, JSON.stringify(combined.slice(0, 500)));
-                localStorage.setItem(
-                  SEEN_HASHES_KEY,
-                  JSON.stringify(Array.from(seenHashesRef.current).slice(-1000))
-                );
-              } catch {
-                // Ignored
+              dispatchAutoDigestIfEnabled(combined, newTables.length);
+              const histKey = scopedKey(HISTORY_KEY_PREFIX);
+              const hashKey = scopedKey(SEEN_HASHES_KEY_PREFIX);
+              if (histKey && hashKey) {
+                try {
+                  localStorage.setItem(histKey, JSON.stringify(combined.slice(0, 500)));
+                  localStorage.setItem(
+                    hashKey,
+                    JSON.stringify(Array.from(seenHashesRef.current).slice(-1000))
+                  );
+                } catch {
+                  // Ignored
+                }
               }
               return combined;
             }
@@ -432,10 +491,188 @@ export default function FraudDetectionDashboard() {
     []
   );
 
-  // Initial check on mount
+  const dispatchAutoDigestIfEnabled = useCallback(
+    (items: ChangeNotification[], tablesCount: number) => {
+      if (!autoDigestEnabledRef.current) return;
+      const activeSettings = getActiveEmailSettings();
+      if (!activeSettings?.recipientEmail) return;
+
+      const now = Date.now();
+      if (now - lastAutoDigestAtRef.current < 5 * 60 * 1000) {
+        return;
+      }
+      lastAutoDigestAtRef.current = now;
+
+      const highRiskCount = items.filter((n) => {
+        const sev = n.riskSeverity || n.riskAssessment?.severity;
+        return sev === "CRITICAL" || sev === "HIGH";
+      }).length;
+
+      const topFindings = items.slice(0, 3).map(
+        (n) => `[${n.riskSeverity || "INFO"}] ${n.tableName}.${n.columnName} (#${n.recordId}): ${n.reason}`
+      );
+
+      void fetch("/api/notifications/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "daily-digest",
+          recipientEmail: activeSettings.recipientEmail,
+          summary: {
+            projectName: "QueryPilot-X Workspace",
+            date: new Date().toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            }),
+            metricsAnalyzed: Math.max(tablesCount, 1),
+            anomaliesFound: highRiskCount,
+            topFindings:
+              topFindings.length > 0
+                ? topFindings
+                : ["All monitored tables and records are operating within normal baselines."],
+          },
+        }),
+      })
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success) {
+            setNewAlertNotice(`📧 Auto Digest sent to ${activeSettings.recipientEmail}`);
+            setTimeout(() => setNewAlertNotice(null), 5000);
+          }
+        })
+        .catch(() => {});
+    },
+    [getActiveEmailSettings]
+  );
+
+  const toggleAutoDigest = () => {
+    const next = !autoDigestEnabled;
+    setAutoDigestEnabled(next);
+    autoDigestEnabledRef.current = next;
+    const key = scopedKey(AUTO_DIGEST_KEY_PREFIX);
+    if (key) {
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Ignored
+      }
+    }
+    if (next) {
+      const activeSettings = getActiveEmailSettings();
+      if (!activeSettings?.recipientEmail) {
+        setNewAlertNotice("ℹ️ Auto Digest enabled — set your email in Profile Settings to receive digests.");
+        setTimeout(() => setNewAlertNotice(null), 5000);
+      } else {
+        setNewAlertNotice(`✅ Auto Digest ON — summaries will auto-send to ${activeSettings.recipientEmail}`);
+        setTimeout(() => setNewAlertNotice(null), 5000);
+        dispatchAutoDigestIfEnabled(notifications, monitoredTables.length);
+      }
+    }
+  };
+
+  // Bootstrap workspace isolation + email settings BEFORE initial snapshot check
   useEffect(() => {
-    setLoading(true);
-    void checkForChanges(true);
+    let cancelled = false;
+
+    async function bootstrapWorkspace() {
+      setLoading(true);
+      try {
+        localStorage.removeItem("qp_email_notification_settings_v1");
+      } catch {
+        // Ignored
+      }
+
+      try {
+        const res = await fetch("/api/notifications/email", { cache: "no-store" });
+        const data = await res.json();
+        const wk = String(data?.workspaceKey || "");
+        workspaceKeyRef.current = wk;
+
+        const emailStorageKey = wk ? `${EMAIL_SETTINGS_KEY_PREFIX}_${wk}` : "";
+        if (data?.settings?.recipientEmail) {
+          if (!cancelled) {
+            setEmailSettings(data.settings);
+            emailSettingsRef.current = data.settings;
+          }
+          if (emailStorageKey) {
+            try {
+              localStorage.setItem(emailStorageKey, JSON.stringify(data.settings));
+            } catch {
+              // Ignored
+            }
+          }
+        } else if (emailStorageKey) {
+          try {
+            const cached = localStorage.getItem(emailStorageKey);
+            if (cached) {
+              const parsed = JSON.parse(cached);
+              if (parsed?.recipientEmail) {
+                if (!cancelled) {
+                  setEmailSettings(parsed);
+                  emailSettingsRef.current = parsed;
+                }
+                void fetch("/api/notifications/email", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "save-settings", ...parsed }),
+                }).catch(() => {});
+              }
+            }
+          } catch {
+            // Ignored
+          }
+        }
+
+        if (wk) {
+          try {
+            const stored = localStorage.getItem(`${HISTORY_KEY_PREFIX}_${wk}`);
+            if (stored && !cancelled) {
+              const parsed = JSON.parse(stored) as ChangeNotification[];
+              if (Array.isArray(parsed)) {
+                setNotifications(parsed);
+                parsed.forEach((item) => {
+                  if (item.id) seenHashesRef.current.add(item.id);
+                });
+              }
+            }
+
+            const storedHashes = localStorage.getItem(`${SEEN_HASHES_KEY_PREFIX}_${wk}`);
+            if (storedHashes) {
+              const parsedHashes = JSON.parse(storedHashes);
+              if (Array.isArray(parsedHashes)) {
+                parsedHashes.forEach((h) => seenHashesRef.current.add(h));
+              }
+            }
+
+            const storedSnapshot = localStorage.getItem(`${SNAPSHOT_KEY_PREFIX}_${wk}`);
+            if (storedSnapshot) {
+              snapshotRef.current = JSON.parse(storedSnapshot);
+            }
+
+            const storedAutoDigest = localStorage.getItem(`${AUTO_DIGEST_KEY_PREFIX}_${wk}`);
+            if (storedAutoDigest && !cancelled) {
+              const parsedAuto = JSON.parse(storedAutoDigest) === true;
+              setAutoDigestEnabled(parsedAuto);
+              autoDigestEnabledRef.current = parsedAuto;
+            }
+          } catch {
+            // Ignored
+          }
+        }
+      } catch {
+        // Ignored
+      }
+
+      if (!cancelled) {
+        await checkForChanges(true);
+      }
+    }
+
+    void bootstrapWorkspace();
+    return () => {
+      cancelled = true;
+    };
   }, [checkForChanges]);
 
   // Real-time live polling (checks every 5 seconds)
@@ -468,9 +705,11 @@ export default function FraudDetectionDashboard() {
     if (confirm("Are you sure you want to clear change notifications history?")) {
       seenHashesRef.current.clear();
       persistNotifications([]);
+      const histKey = scopedKey(HISTORY_KEY_PREFIX);
+      const hashKey = scopedKey(SEEN_HASHES_KEY_PREFIX);
       try {
-        localStorage.removeItem(HISTORY_KEY);
-        localStorage.removeItem(SEEN_HASHES_KEY);
+        if (histKey) localStorage.removeItem(histKey);
+        if (hashKey) localStorage.removeItem(hashKey);
       } catch {
         // Ignored
       }
@@ -579,6 +818,66 @@ export default function FraudDetectionDashboard() {
     }
   };
 
+  // Dispatch Daily Analysis Email Digest
+  const handleSendDailyDigest = async () => {
+    if (!emailSettings?.recipientEmail) {
+      setNewAlertNotice("ℹ️ Configure your notification email in Profile Settings first to send a Daily Digest.");
+      setTimeout(() => setNewAlertNotice(null), 5000);
+      return;
+    }
+
+    setSendingDigest(true);
+    try {
+      const highRiskCount = notifications.filter((n) => {
+        const sev = n.riskSeverity || n.riskAssessment?.severity;
+        return sev === "CRITICAL" || sev === "HIGH";
+      }).length;
+
+      const topFindings =
+        notifications.slice(0, 3).map(
+          (n) =>
+            `[${n.riskSeverity || "INFO"}] ${n.tableName}.${n.columnName} (#${n.recordId}): ${n.reason}`
+        );
+
+      const res = await fetch("/api/notifications/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "daily-digest",
+          recipientEmail: emailSettings.recipientEmail,
+          summary: {
+            projectName: "QueryPilot-X Workspace",
+            date: new Date().toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            }),
+            metricsAnalyzed: Math.max(monitoredTables.length, 1),
+            anomaliesFound: highRiskCount,
+            topFindings:
+              topFindings.length > 0
+                ? topFindings
+                : ["All monitored tables and records are operating within normal baselines."],
+          },
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setNewAlertNotice(`📧 Daily Analysis Digest sent to ${emailSettings.recipientEmail}`);
+        setTimeout(() => setNewAlertNotice(null), 5000);
+      } else {
+        setNewAlertNotice(`⚠️ Failed to send Daily Digest: ${data.error || "Unknown error"}`);
+        setTimeout(() => setNewAlertNotice(null), 5000);
+      }
+    } catch {
+      setNewAlertNotice("⚠️ Network error while sending Daily Digest.");
+      setTimeout(() => setNewAlertNotice(null), 5000);
+    } finally {
+      setSendingDigest(false);
+    }
+  };
+
   // Inject Simulated Incident from Simulation Studio
   const handleInjectSimulatedIncident = (incident: ChangeNotification) => {
     seenHashesRef.current.add(incident.id);
@@ -587,10 +886,19 @@ export default function FraudDetectionDashboard() {
       persistNotifications(combined);
       return combined;
     });
-    setNewAlertNotice(
-      `🚨 Incident Injected: ${incident.columnName} (${incident.riskSeverity})`
-    );
-    setTimeout(() => setNewAlertNotice(null), 5000);
+
+    const sentCount = dispatchEligibleAlertEmails([incident]);
+    const activeSettings = getActiveEmailSettings();
+    if (sentCount > 0 && activeSettings?.recipientEmail) {
+      setNewAlertNotice(
+        `🚨 Incident Injected & Email Alert Dispatched to ${activeSettings.recipientEmail} (${incident.riskSeverity})`
+      );
+    } else {
+      setNewAlertNotice(
+        `🚨 Incident Injected: ${incident.columnName} (${incident.riskSeverity})`
+      );
+    }
+    setTimeout(() => setNewAlertNotice(null), 6000);
   };
 
   return (
@@ -609,6 +917,24 @@ export default function FraudDetectionDashboard() {
         </div>
 
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+          {/* EMAIL ALERT CHANNEL BADGE */}
+          {emailSettings?.recipientEmail && (
+            <div
+              className="connection-status"
+              style={{
+                background: "#eff6ff",
+                borderColor: "#bfdbfe",
+                color: "#1d4ed8",
+                fontWeight: 600,
+                fontSize: "11px",
+              }}
+              title={`Automated alert dispatch configured for ${emailSettings.recipientEmail}`}
+            >
+              <Mail size={12} style={{ color: "#2563eb" }} />
+              <span>Alerts: {emailSettings.recipientEmail}</span>
+            </div>
+          )}
+
           {/* LIVE STATUS PILL */}
           <div
             className="connection-status"
@@ -655,6 +981,43 @@ export default function FraudDetectionDashboard() {
           >
             <Cloud size={14} style={{ color: "#2563eb" }} /> Cloud Archives
           </button>
+
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleSendDailyDigest}
+              disabled={sendingDigest}
+              title="Send Daily Analysis & Fraud Digest to your configured client email"
+            >
+              <Mail size={14} style={{ color: "#0ea5e9" }} />
+              {sendingDigest ? "Sending..." : "Send Digest"}
+            </button>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={toggleAutoDigest}
+              style={{
+                background: autoDigestEnabled ? "#ecfdf5" : "#f8fafc",
+                borderColor: autoDigestEnabled ? "#86efac" : "#cbd5e1",
+                color: autoDigestEnabled ? "#15803d" : "#475569",
+                fontWeight: 600,
+              }}
+              title="When ON, Daily Digest emails are sent automatically without clicking Send Digest"
+            >
+              <span
+                style={{
+                  width: "8px",
+                  height: "8px",
+                  borderRadius: "50%",
+                  background: autoDigestEnabled ? "#22c55e" : "#94a3b8",
+                  display: "inline-block",
+                }}
+              />
+              Auto: {autoDigestEnabled ? "ON" : "OFF"}
+            </button>
+          </div>
 
           <button
             type="button"
