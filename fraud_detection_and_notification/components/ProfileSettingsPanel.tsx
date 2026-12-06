@@ -332,9 +332,9 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
-          <Bell size={18} style={{ color: "#2563eb" }} />
+          <Bell size={18} style={{ color: "#4338ca" }} />
           <div>
-            <h2 style={{ fontSize: "16px", fontWeight: 700, margin: 0, color: "#0f172a" }}>
+            <h2 style={{ fontSize: "16px", fontWeight: 700, margin: 0, color: "#111318" }}>
               Email Notification Activation
             </h2>
             <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
@@ -392,17 +392,17 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
                 type="checkbox"
                 checked={fraudAlertsEnabled}
                 onChange={(e) => setFraudAlertsEnabled(e.target.checked)}
-                style={{ width: "16px", height: "16px", accentColor: "#2563eb" }}
+                style={{ width: "16px", height: "16px", accentColor: "#4338ca" }}
               />
               Fraud Detection & Live Change Log Alerts
             </label>
 
-            <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "13px", fontWeight: 500, color: "#0f172a" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "13px", fontWeight: 500, color: "#111318" }}>
               <input
                 type="checkbox"
                 checked={dailyAnalysisEnabled}
                 onChange={(e) => setDailyAnalysisEnabled(e.target.checked)}
-                style={{ width: "16px", height: "16px", accentColor: "#2563eb" }}
+                style={{ width: "16px", height: "16px", accentColor: "#4338ca" }}
               />
               Daily Analysis Summary Emails
             </label>

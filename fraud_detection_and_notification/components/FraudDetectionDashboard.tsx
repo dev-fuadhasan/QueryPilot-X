@@ -922,15 +922,15 @@ export default function FraudDetectionDashboard() {
             <div
               className="connection-status"
               style={{
-                background: "#eff6ff",
-                borderColor: "#bfdbfe",
-                color: "#1d4ed8",
+                background: "#eef2ff",
+                borderColor: "#c7d2fe",
+                color: "#3730a3",
                 fontWeight: 600,
                 fontSize: "11px",
               }}
               title={`Automated alert dispatch configured for ${emailSettings.recipientEmail}`}
             >
-              <Mail size={12} style={{ color: "#2563eb" }} />
+              <Mail size={12} style={{ color: "#4338ca" }} />
               <span>Alerts: {emailSettings.recipientEmail}</span>
             </div>
           )}
@@ -1162,17 +1162,17 @@ export default function FraudDetectionDashboard() {
 
           {/* BUSINESS PROFILE SELECTOR */}
           <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
-            <Sparkles size={14} style={{ color: "#2563eb" }} />
+            <Sparkles size={14} style={{ color: "#4338ca" }} />
             <select
               value={selectedProfile}
               onChange={(e) => setSelectedProfile(e.target.value as BusinessProfileType)}
               style={{
-                border: "1px solid #bfdbfe",
+                border: "1px solid #c7d2fe",
                 borderRadius: "8px",
                 padding: "7px 10px",
                 fontSize: "12px",
-                background: "#eff6ff",
-                color: "#1d4ed8",
+                background: "#eef2ff",
+                color: "#3730a3",
                 fontWeight: 600,
               }}
               title="Select industry profile to adjust domain-specific detection heuristics"
