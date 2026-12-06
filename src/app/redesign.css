@@ -476,6 +476,24 @@ textarea:focus-visible {
   width: min(1320px, calc(100% - clamp(24px, 5vw, 72px))) !important;
 }
 
+.qp-land-step {
+  background: #F7F7F8 !important;
+  border: 1px solid var(--qp-border) !important;
+  border-radius: 14px !important;
+}
+
+.qp-land-step-icon {
+  background: #FFFFFF !important;
+  border: 1px solid var(--qp-border) !important;
+  color: var(--qp-indigo) !important;
+}
+
+.qp-land-proof-list li > span {
+  background: var(--qp-indigo-soft) !important;
+  color: var(--qp-indigo) !important;
+  border: 1px solid #C7D2FE;
+}
+
 .qp-land-feature-card {
   border: 1px solid var(--qp-border) !important;
   border-radius: 14px !important;
@@ -1051,6 +1069,63 @@ textarea:focus-visible {
   box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18) !important;
 }
 
+/* Enterprise Module Transformations: Smart Dashboard, Studio, Datasets & Charts */
+.qp-unified-shell .qp-studio-compact,
+.qp-unified-shell .qp-dash-titlebar,
+.qp-unified-shell .qp-studio-setup,
+.qp-unified-shell .qp-snapshot-card,
+.qp-unified-shell .qp-data-stat,
+.qp-unified-shell .qp-data-table-list,
+.qp-unified-shell .qp-data-detail-card {
+  background: #FFFFFF !important;
+  border: 1px solid var(--qp-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--qp-shadow-xs);
+}
+
+.qp-snapshot-card .qp-kpi-grid > .qp-kpi-card {
+  background: #FAFAFB !important;
+  border: 1px solid var(--qp-border) !important;
+  border-radius: 10px !important;
+}
+
+.qp-snapshot-card .qp-kpi-card-icon,
+.qp-data-stat-icon {
+  background: var(--qp-indigo-soft) !important;
+  color: var(--qp-indigo) !important;
+  border: 1px solid #C7D2FE;
+}
+
+.qp-snapshot-card .qp-kpi-grid > .qp-kpi-card > strong,
+.qp-data-stat strong {
+  color: var(--qp-carbon) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.qp-data-row.selected,
+.qp-data-row:hover {
+  background: var(--qp-indigo-soft) !important;
+  border-color: #C7D2FE !important;
+}
+
+.qp-unified-shell .canvas-scope select,
+.fd-filter-controls select,
+.fd-filter-controls .search-field {
+  border-color: var(--qp-border-strong) !important;
+  border-radius: 8px !important;
+  background: #FFFFFF !important;
+  color: var(--qp-carbon) !important;
+}
+
+.qp-full-category-labels {
+  background: #F7F7F8 !important;
+  border-color: var(--qp-border) !important;
+}
+
+.qp-full-category-labels > strong {
+  color: var(--qp-indigo) !important;
+}
+
 /* Fraud Detection & Profile Helpers */
 .fd-toolbar-actions {
   display: flex;
@@ -1199,6 +1274,31 @@ textarea:focus-visible {
   .dataset-content {
     grid-template-columns: 1fr;
   }
+  .qp-land-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .smart-workspace.qp-unified-shell,
+  .smart-workspace.qp-unified-shell.qp-chat-mode {
+    height: auto !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto auto !important;
+  }
+  .qp-unified-shell > .qp-studio-content,
+  .qp-unified-shell.qp-chat-mode > .qp-studio-content {
+    height: auto !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: minmax(320px, auto) auto !important;
+  }
+  .qp-unified-shell .qp-studio-content > .analysis-canvas {
+    height: auto !important;
+    overflow-y: visible !important;
+  }
+  .qp-unified-shell.qp-chat-mode .qp-studio-content > .ai-chat.qp-chat-sidebar {
+    height: 520px !important;
+    min-height: 400px !important;
+    border-left: 0 !important;
+    border-top: 1px solid var(--qp-border) !important;
+  }
 }
 
 /* Mobile (360px, 375px, 390px, 430px - 640px) */
@@ -1260,6 +1360,12 @@ textarea:focus-visible {
   }
   .profile-email-row {
     flex-direction: column;
+  }
+  .qp-land-feature-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .qp-land-capability-strip {
+    grid-template-columns: 1fr !important;
   }
 }
 

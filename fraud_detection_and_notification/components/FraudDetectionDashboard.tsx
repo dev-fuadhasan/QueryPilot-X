@@ -1308,8 +1308,8 @@ export default function FraudDetectionDashboard() {
                 onClick={() => !item.isRead && markAsRead(item.id)}
                 style={{
                   background: "#fff",
-                  border: "1px solid #eaedf0",
-                  borderLeft: item.isRead ? "1px solid #eaedf0" : "4px solid #3b82f6",
+                  border: "1px solid #e4e4e7",
+                  borderLeft: item.isRead ? "1px solid #e4e4e7" : "4px solid #4338ca",
                   borderRadius: "11px",
                   padding: "16px 20px",
                   display: "flex",
@@ -1317,7 +1317,6 @@ export default function FraudDetectionDashboard() {
                   gap: "12px",
                   cursor: item.isRead ? "default" : "pointer",
                   transition: "all 0.15s ease",
-                  boxShadow: item.isRead ? "none" : "0 1px 3px rgba(0,0,0,0.03)",
                 }}
               >
                 {/* CARD HEADER */}

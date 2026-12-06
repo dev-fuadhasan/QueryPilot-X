@@ -83,11 +83,11 @@
   gap: 7px;
   padding: 7px 11px;
   border-radius: 999px;
-  background: var(--qp-surface, #f5faf8);
-  border: 1px solid var(--qp-mint, #CFEAE0);
-  color: var(--qp-slate, #2F4A63);
+  background: var(--qp-indigo-soft, #EEF2FF);
+  border: 1px solid var(--qp-mint, #E0E7FF);
+  color: var(--qp-indigo, #4338CA);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .primaryBtn {
@@ -126,8 +126,8 @@
 }
 
 .secondaryBtn:hover:not(:disabled) {
-  background: var(--qp-surface, #f5faf8);
-  border-color: var(--qp-blue, #5B91A3);
+  background: var(--qp-indigo-soft, #EEF2FF);
+  border-color: var(--qp-indigo, #4338CA);
 }
 
 .ghostBtn {
@@ -144,8 +144,8 @@
 }
 
 .ghostBtn:hover:not(:disabled) {
-  background: var(--qp-surface, #f5faf8);
-  border-color: var(--border, #d9e6e5);
+  background: var(--qp-indigo-soft, #EEF2FF);
+  border-color: var(--border, #E4E4E7);
 }
 
 /* Primary 5-section navigation bar */
