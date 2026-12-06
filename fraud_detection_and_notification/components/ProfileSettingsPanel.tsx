@@ -216,7 +216,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
   };
 
   return (
-    <div className="datasets-panel" style={{ maxWidth: "760px", margin: "0 auto", paddingBottom: "60px" }}>
+    <div className="datasets-panel profile-shell">
       {/* HEADER */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
         <div>
@@ -349,7 +349,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
             <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#334155", marginBottom: "6px" }}>
               Client Email Address
             </label>
-            <div style={{ display: "flex", gap: "10px" }}>
+            <div className="profile-email-row">
               <div style={{ position: "relative", flex: 1 }}>
                 <Mail
                   size={15}

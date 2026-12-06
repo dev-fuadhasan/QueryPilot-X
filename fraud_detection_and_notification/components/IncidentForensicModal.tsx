@@ -346,7 +346,7 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(2, 1fr)",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: "10px",
               background: "#f1f5f9",
               padding: "12px 16px",

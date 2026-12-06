@@ -1,12 +1,15 @@
 /* QueryPilot-X Daily Analysis Stage 6 — Uses shared --qp-* tokens from globals.css */
 
 .shell {
-  max-width: 1220px;
+  width: 100%;
+  max-width: 1360px;
+  min-width: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
   color: var(--ink, #131B2B);
+  overflow-x: clip;
 }
 
 .topBar {
