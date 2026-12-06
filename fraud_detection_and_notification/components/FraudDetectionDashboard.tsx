@@ -916,7 +916,7 @@ export default function FraudDetectionDashboard() {
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+        <div className="fd-toolbar-actions">
           {/* EMAIL ALERT CHANNEL BADGE */}
           {emailSettings?.recipientEmail && (
             <div
@@ -982,7 +982,7 @@ export default function FraudDetectionDashboard() {
             <Cloud size={14} style={{ color: "#2563eb" }} /> Cloud Archives
           </button>
 
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <div className="fd-digest-group">
             <button
               type="button"
               className="secondary-button"
@@ -1100,7 +1100,7 @@ export default function FraudDetectionDashboard() {
       )}
 
       {/* METRIC STAT CARDS (MATCHING MAIN .stat-grid) */}
-      <div className="stat-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+      <div className="stat-grid">
         <div className="stat-card">
           <Layers size={20} />
           <span>Total Changes Recorded</span>
@@ -1134,18 +1134,8 @@ export default function FraudDetectionDashboard() {
       </div>
 
       {/* FILTER & TOOLBAR (MATCHING MAIN) */}
-      <div
-        className="table-header"
-        style={{
-          background: "#fff",
-          border: "1px solid #eaedf0",
-          borderRadius: "12px",
-          padding: "12px 18px",
-          marginBottom: "20px",
-          flexWrap: "wrap",
-        }}
-      >
-        <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap", flex: 1 }}>
+      <div className="fd-filter-bar">
+        <div className="fd-filter-controls">
           {/* DATASET SELECTOR */}
           <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
             <Filter size={14} style={{ color: "#79828d" }} />
@@ -1314,6 +1304,7 @@ export default function FraudDetectionDashboard() {
             {filteredNotifications.map((item) => (
               <article
                 key={item.id}
+                className="fd-incident-card"
                 onClick={() => !item.isRead && markAsRead(item.id)}
                 style={{
                   background: "#fff",
