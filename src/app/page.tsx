@@ -127,14 +127,37 @@ export default function Home() {
 
   return (
     <div className={"app" + (screen === "home" || screen === "setup" ? " auth-app" : "")}>
-      {(screen === "home" || screen === "setup") && <header className="top-brand"><img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={36} height={36}/><span>Query<strong>Pilot</strong></span></header>}
+      {(screen === "home" || screen === "setup") && (
+        <header className="front-nav">
+          <div className="front-nav-inner">
+            <a href="#top" className="front-brand" onClick={(e) => { e.preventDefault(); setScreen("home"); }}>
+              <img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={34} height={34}/>
+              <span>Query<strong>Pilot</strong></span>
+            </a>
+            <nav className="front-nav-links" aria-label="Primary">
+              <a href="#features">Platform</a>
+              <a href="#ask-ai">Ask AI</a>
+              <a href="#workflow">Workflow</a>
+            </nav>
+            <div className="front-nav-actions">
+              <button type="button" className="front-nav-cta" onClick={beginSetup}>
+                {screen === "setup" ? "Supabase Setup" : "Connect Workspace"} <ArrowRight size={14}/>
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
 
       {!session && <div className="loading-screen"><img className="loading-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={54} height={54}/><p>Loading QueryPilot...</p></div>}
 
       {session && (screen === "home" || screen === "setup") && (
-        <main className="welcome login-landing" aria-label="QueryPilot sign in">
+        <main id="top" className="welcome login-landing" aria-label="QueryPilot sign in">
           <section className="login-media" aria-label="QueryPilot introduction">
             <div className="login-video-wrap">
+              <div className="login-video-chrome" aria-hidden="true">
+                <div className="login-chrome-dots"><span /><span /><span /></div>
+                <span className="login-chrome-pill">LIVE INTELLIGENCE ENGINE</span>
+              </div>
               <video
                 className="login-video"
                 src="https://d2ol7oe51mr4n9.cloudfront.net/user_3MAuXQv43Z5PqLIskwD8gbspT5a/af68d7c1-e581-4c94-af9e-e9141fc27d57.mp4"
@@ -147,7 +170,7 @@ export default function Home() {
                 aria-label="QueryPilot motion graphic"
               />
             </div>
-            <div className="login-media-caption"><span className="login-media-dot" /> A clearer view of your business data</div>
+            <div className="login-media-caption"><span className="login-media-dot" /> Real-time SQL analytics, daily intelligence &amp; fraud audit</div>
           </section>
 
           <section className="login-content" aria-live="polite">
