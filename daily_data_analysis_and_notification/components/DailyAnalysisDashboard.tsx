@@ -1086,7 +1086,7 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell+" qp-v2-reporting"}>
       {/* Header */}
       <header className={styles.topBar}>
         <div className={styles.topLeft}>
@@ -1094,7 +1094,7 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
             <ArrowLeft size={13} /> Back to Smart Dashboard
           </button>
           <span className={styles.eyebrow}>REPORT AUTOMATION &amp; LIVE INTELLIGENCE</span>
-          <h1 className={styles.pageTitle}>Smart Data Understanding</h1>
+          <h1 className={styles.pageTitle}>Reporting &amp; intelligence</h1>
           <p className={styles.pageSubtitle}>
             Automated PDF reporting and all 7 live Smart Analysis tools displayed directly in one unified view.
           </p>
@@ -1177,7 +1177,8 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         onRefreshAll={() => void handleRefreshAll()}
       />
 
-      {/* Report Automation & Integrated PDF Generator */}
+      <div className="qp-v2-reporting-layout">
+      <aside className="qp-v2-reporting-automation" aria-label="Report automation"><div className="qp-v2-module-label">01 / AUTOMATE</div>
       <DailyReportPanel
         settings={settings}
         selectedDataset={selectedDataset}
@@ -1203,7 +1204,8 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         onDownloadPdf={report => handleDownloadPdf(report)}
       />
 
-      {/* All 7 Daily Analysis Tools rendered directly as expanded cards */}
+      </aside>
+      <section className="qp-v2-reporting-tools" aria-label="Analysis tools"><div className="qp-v2-module-label">02 / EXPLORE</div>
       <DailyToolsSection
         intelligence={intelligence}
         loadingIntelligence={loadingIntelligence}
@@ -1232,6 +1234,8 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         onCompareArchivedReports={handleCompareArchivedReports}
         onDownloadReportPdf={handleDownloadPdf}
       />
+      </section>
+      </div>
     </div>
   );
 }

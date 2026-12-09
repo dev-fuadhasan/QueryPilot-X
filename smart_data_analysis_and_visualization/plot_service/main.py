@@ -19,7 +19,8 @@ KINDS = {
     "bar", "horizontal_bar", "line", "area", "pie", "donut", "scatter", "histogram",
     "box", "violin", "heatmap", "stacked_bar", "grouped_bar", "kde", "lollipop", "waterfall"
 }
-COLORS = ["#36536a", "#678fa8", "#99bbc9", "#dbad7b", "#789b8f", "#b98a97"]
+COLORS = ["#55cfff", "#b5a0ff", "#f4b76b", "#61e0b0", "#7b9dff", "#f48fab", "#c8df72", "#f18c69"]
+CHART_ACCENTS = {"bar": "#55cfff", "horizontal_bar": "#f4b76b", "line": "#61e0b0", "area": "#b5a0ff", "scatter": "#f48fab", "histogram": "#f4b76b", "box": "#7b9dff", "violin": "#b5a0ff", "kde": "#61e0b0", "lollipop": "#c8df72"}
 
 
 def safe_text(value, limit=70):
@@ -45,10 +46,11 @@ def render_chart(frame, spec):
     values = pd.to_numeric(frame[y], errors="coerce")
     if values.notna().sum() < 2:
         return None
+    accent = CHART_ACCENTS.get(kind, COLORS[0])
     fig, ax = plt.subplots(figsize=(8.5, 4.5), dpi=125)
-    fig.patch.set_facecolor("white")
-    ax.set_facecolor("white")
-    ax.grid(axis="y", color="#eef1f4", linewidth=0.8, zorder=0)
+    fig.patch.set_facecolor("#111b2b")
+    ax.set_facecolor("#111b2b")
+    ax.grid(axis="y", color="#2a384c", linewidth=0.8, zorder=0)
     ax.set_axisbelow(True)
     chart = frame.copy()
     chart[y] = values
@@ -61,20 +63,20 @@ def render_chart(frame, spec):
             series = chart[y].to_numpy(dtype=float)
             xs = np.arange(len(chart))
             if kind == "bar":
-                ax.bar(xs, series, color=COLORS[1], width=0.63)
+                ax.bar(xs, series, color=accent, width=0.63)
                 ax.set_xticks(xs, labels, rotation=30, ha="right", fontsize=8)
             elif kind == "horizontal_bar":
-                ax.barh(xs[::-1], series, color=COLORS[1], height=0.63)
+                ax.barh(xs[::-1], series, color=accent, height=0.63)
                 ax.set_yticks(xs[::-1], labels, fontsize=9)
-                ax.grid(axis="x", color="#eef1f4", linewidth=0.8)
+                ax.grid(axis="x", color="#2a384c", linewidth=0.8)
             elif kind == "lollipop":
-                ax.vlines(xs, 0, series, linewidth=2.4, color=COLORS[1])
-                ax.scatter(xs, series, s=75, color=COLORS[0], zorder=5)
+                ax.vlines(xs, 0, series, linewidth=2.4, color=accent)
+                ax.scatter(xs, series, s=75, color=accent, zorder=5)
                 ax.set_xticks(xs, labels, rotation=30, ha="right", fontsize=8)
             elif kind in {"line", "area"}:
-                ax.plot(xs, series, linewidth=2.4, marker="o", markersize=4, color=COLORS[0])
+                ax.plot(xs, series, linewidth=2.4, marker="o", markersize=4, color=accent)
                 if kind == "area":
-                    ax.fill_between(xs, series, 0, alpha=0.24, color=COLORS[1])
+                    ax.fill_between(xs, series, 0, alpha=0.24, color=accent)
                 ax.set_xticks(xs, labels, rotation=25, ha="right", fontsize=8)
             elif kind in {"pie", "donut"}:
                 usable = np.isfinite(series) & (series >= 0)
@@ -82,12 +84,12 @@ def render_chart(frame, spec):
                     return None
                 ax.grid(False)
                 ax.pie(series, labels=labels, colors=COLORS, startangle=90, autopct="%1.1f%%", pctdistance=0.78,
-                       wedgeprops={"width": 0.44 if kind == "donut" else 1, "edgecolor": "white"}, textprops={"fontsize": 8})
+                       wedgeprops={"width": 0.44 if kind == "donut" else 1, "edgecolor": "#111b2b"}, textprops={"fontsize": 8, "color": "#e7eefb"})
             elif kind in {"stacked_bar", "grouped_bar"}:
                 measures = [n for n in extra if valid_column(chart, n) and n != x][:5]
                 if len(measures) < 2:
                     return None
-                ax.grid(axis="y", color="#eef1f4")
+                ax.grid(axis="y", color="#2a384c")
                 if kind == "stacked_bar":
                     base = np.zeros(len(chart))
                     for idx, measure in enumerate(measures):
@@ -103,7 +105,7 @@ def render_chart(frame, spec):
                 ax.set_xticks(xs, labels, rotation=30, ha="right", fontsize=8)
             elif kind == "waterfall":
                 base = np.r_[0, np.cumsum(series)[:-1]]
-                ax.bar(xs, series, bottom=base, color=[COLORS[4] if s >= 0 else COLORS[5] for s in series])
+                ax.bar(xs, series, bottom=base, color=[COLORS[3] if s >= 0 else COLORS[5] for s in series])
                 ax.set_xticks(xs, labels, rotation=30, ha="right", fontsize=8)
         elif kind == "scatter":
             if not valid_column(chart, x):
@@ -112,27 +114,27 @@ def render_chart(frame, spec):
             mask = xnums.notna() & values.notna()
             if mask.sum() < 3:
                 return None
-            sns.scatterplot(x=xnums[mask], y=values[mask], color=COLORS[1], s=50, ax=ax, edgecolor="white")
+            sns.scatterplot(x=xnums[mask], y=values[mask], color=accent, s=50, ax=ax, edgecolor="#111b2b")
             ax.set_xlabel(label(x)); ax.set_ylabel(label(y))
         elif kind == "histogram":
-            sns.histplot(values.dropna(), bins="auto", color=COLORS[1], ax=ax, edgecolor="white")
+            sns.histplot(values.dropna(), bins="auto", color=accent, ax=ax, edgecolor="#111b2b")
             ax.set_xlabel(label(y)); ax.set_ylabel("Frequency")
         elif kind == "box":
             if valid_column(chart, x) and chart[x].nunique() <= 10:
-                sns.boxplot(data=chart, x=x, y=y, color=COLORS[1], ax=ax)
+                sns.boxplot(data=chart, x=x, y=y, color=accent, ax=ax)
                 ax.tick_params(axis="x", labelrotation=25)
             else:
-                sns.boxplot(y=values.dropna(), color=COLORS[1], ax=ax)
+                sns.boxplot(y=values.dropna(), color=accent, ax=ax)
         elif kind == "violin":
             if valid_column(chart, x) and chart[x].nunique() <= 10:
-                sns.violinplot(data=chart, x=x, y=y, color=COLORS[1], ax=ax, inner="quart")
+                sns.violinplot(data=chart, x=x, y=y, color=accent, ax=ax, inner="quart")
                 ax.tick_params(axis="x", labelrotation=25)
             else:
-                sns.violinplot(y=values.dropna(), color=COLORS[1], ax=ax, inner="quart")
+                sns.violinplot(y=values.dropna(), color=accent, ax=ax, inner="quart")
         elif kind == "kde":
             if values.dropna().nunique() < 2:
                 return None
-            sns.kdeplot(x=values.dropna(), color=COLORS[0], fill=True, alpha=0.25, ax=ax)
+            sns.kdeplot(x=values.dropna(), color=accent, fill=True, alpha=0.25, ax=ax)
             ax.set_xlabel(label(y)); ax.set_ylabel("Density")
         elif kind == "heatmap":
             cols = [c for c in extra if valid_column(chart, c)][:8]
@@ -142,19 +144,29 @@ def render_chart(frame, spec):
             matrix = data.corr()
             if matrix.isna().all().all():
                 return None
-            sns.heatmap(matrix, annot=True, fmt=".2f", cmap="Blues", vmin=-1, vmax=1, center=0,
-                        square=True, linewidths=0.6, linecolor="white", ax=ax, annot_kws={"size": 8})
+            sns.heatmap(matrix, annot=True, fmt=".2f", cmap="vlag", vmin=-1, vmax=1, center=0,
+                        square=True, linewidths=0.6, linecolor="#111b2b", ax=ax, annot_kws={"size": 8})
             ax.tick_params(axis="x", labelrotation=30)
         if kind not in {"pie", "donut"}:
-            ax.set_title(title, loc="left", fontsize=13, fontweight="bold", pad=18, color="#223446")
+            ax.set_title(title, loc="left", fontsize=13, fontweight="bold", pad=18, color="#e7eefb")
             for spine in ax.spines.values():
                 spine.set_visible(False)
-            ax.tick_params(axis="both", which="both", length=0, labelcolor="#536272")
+            ax.tick_params(axis="both", which="both", length=0, labelcolor="#aebdd0")
         else:
-            ax.set_title(title, fontsize=13, fontweight="bold", color="#223446")
+            ax.set_title(title, fontsize=13, fontweight="bold", color="#e7eefb")
+        ax.xaxis.label.set_color("#c4d0e1")
+        ax.yaxis.label.set_color("#c4d0e1")
+        for text in ax.get_xticklabels() + ax.get_yticklabels():
+            text.set_color("#aebdd0")
+        legend = ax.get_legend()
+        if legend:
+            for text in legend.get_texts():
+                text.set_color("#e7eefb")
+        for extra_ax in fig.axes[1:]:
+            extra_ax.tick_params(colors="#aebdd0")
         fig.tight_layout(pad=1.6)
         buffer = io.BytesIO()
-        fig.savefig(buffer, format="png", dpi=135, bbox_inches="tight", facecolor="white")
+        fig.savefig(buffer, format="png", dpi=135, bbox_inches="tight", facecolor="#111b2b")
         return {"title": title, "type": kind, "image": "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")}
     finally:
         plt.close(fig)

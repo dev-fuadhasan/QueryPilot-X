@@ -3,7 +3,7 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, Treemap, XAxis, YAxis, ZAxis } from "recharts";
 import type { CustomPanelData, CustomPanelSpec, VisualCell, VisualSample } from "../lib/intelligence";
 
-const palette=["#7898ff","#55c9dc","#405673","#d5e0f3"];
+const palette=["#55cfff","#b5a0ff","#f4b76b","#61e0b0"];
 const number=(n:number)=>new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(n);
 const short=(s:string)=>s.length>20?s.slice(0,19)+"…":s;
 export const specialCharts=new Set([
@@ -52,10 +52,10 @@ function TimeSeries({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
  }
  if(!rows.length)return <p className="qp-viz-note">No time-series values.</p>;
  return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={300}>
-  {spec.chart==="stacked_area" ? <AreaChart data={rows}><CartesianGrid stroke="#405673" strokeDasharray="3 3"/>
+  {spec.chart==="stacked_area" ? <AreaChart data={rows}><CartesianGrid stroke="#273449" strokeDasharray="3 3"/>
    <XAxis dataKey="label" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/>
    {names.map((name,i)=><Area key={name} name={name} dataKey={"v"+i} stackId="stack" stroke={palette[i%4]} fill={palette[i%4]} fillOpacity={.7}/>)}
-  </AreaChart> : <LineChart data={rows}><CartesianGrid stroke="#405673" strokeDasharray="3 3"/>
+  </AreaChart> : <LineChart data={rows}><CartesianGrid stroke="#273449" strokeDasharray="3 3"/>
    <XAxis dataKey="label" tick={{fontSize:10}}/><YAxis reversed={spec.chart==="bump"} domain={spec.chart==="bump"?[1,names.length]:undefined} tick={{fontSize:10}}/><Tooltip/>
    {names.map((name,i)=><Line key={name} name={name} type="linear" dataKey={"v"+i} stroke={palette[i%4]} strokeWidth={2.4} dot={{r:2}}/>)}
   </LineChart>}
@@ -76,7 +76,7 @@ function Grouped({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}) {
  });
  return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={Math.max(270,rows.length*27)}>
   <BarChart data={rows} margin={{left:14,right:12,bottom:35,top:12}}>
-   <CartesianGrid stroke="#405673" strokeDasharray="3 3" vertical={false}/>
+   <CartesianGrid stroke="#273449" strokeDasharray="3 3" vertical={false}/>
    <XAxis dataKey="label" tick={{fontSize:9}} interval={0} angle={-24} textAnchor="end" height={66}/>
    <YAxis tick={{fontSize:10}}/><Tooltip/>
    {raw.series.map((name,i)=><Bar key={name} name={name} dataKey={"s"+i} fill={palette[i%4]} stackId={isStack?"combined":undefined} radius={isStack?0:4}/>)}
@@ -142,7 +142,7 @@ function Distribution({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
  if(spec.chart==="histogram"){
   const rows=counts.map((value,i)=>({label:number(min+width*i),value}));
   return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={285}>
-  <BarChart data={rows} barCategoryGap={0} margin={{bottom:8,left:0,right:8}}><CartesianGrid stroke="#405673"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis tick={{fontSize:10}}/><Tooltip/><Bar dataKey="value" name="Frequency" fill="#55c9dc"/></BarChart></ResponsiveContainer>
+  <BarChart data={rows} barCategoryGap={0} margin={{bottom:8,left:0,right:8}}><CartesianGrid stroke="#273449"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis tick={{fontSize:10}}/><Tooltip/><Bar dataKey="value" name="Frequency" fill="#f4b76b"/></BarChart></ResponsiveContainer>
   <p className="qp-viz-note">Distribution based on a sample of {samples.length} numeric rows.</p></div>;
  }
  const n=samples.length,mean=samples.reduce((a,b)=>a+b,0)/n;
@@ -153,16 +153,16 @@ function Distribution({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
   const density=samples.reduce((sum,v)=>sum+Math.exp(-.5*((x-v)/bandwidth)**2),0)/(n*bandwidth*Math.sqrt(2*Math.PI));
   return {label:number(x),density};
  });
- return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={280}><AreaChart data={rows}><CartesianGrid stroke="#405673"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis tick={{fontSize:9}}/><Tooltip/><Area dataKey="density" name="Estimated density" stroke="#7898ff" fill="#405673" strokeWidth={2} dot={false}/></AreaChart></ResponsiveContainer>
+ return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={280}><AreaChart data={rows}><CartesianGrid stroke="#273449"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis tick={{fontSize:9}}/><Tooltip/><Area dataKey="density" name="Estimated density" stroke="#b5a0ff" fill="#6853a2" strokeWidth={2} dot={false}/></AreaChart></ResponsiveContainer>
   <p className="qp-viz-note">Kernel density estimate from {samples.length} sampled observations.</p></div>;
 }
 function BubbleScatter({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
  const rows=(data.samples||[]).map(v=>({x:v.x,y:v.y,z:Math.max(0,v.size??1)}));
  return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={300}>
-  <ScatterChart margin={{left:8,right:20,bottom:14,top:20}}><CartesianGrid stroke="#405673" strokeDasharray="3 3"/>
+  <ScatterChart margin={{left:8,right:20,bottom:14,top:20}}><CartesianGrid stroke="#273449" strokeDasharray="3 3"/>
   <XAxis type="number" dataKey="x" name={spec.xMetric||"X"} tick={{fontSize:10}}/><YAxis type="number" dataKey="y" name={spec.metric||"Y"} tick={{fontSize:10}}/>
   {spec.chart==="bubble"&&<ZAxis dataKey="z" type="number" range={[25,420]} name={spec.sizeMetric||"Size"}/>}
-  <Tooltip cursor={{strokeDasharray:"3 3"}}/><Scatter data={rows} fill="#55c9dc" fillOpacity={.63}/>
+  <Tooltip cursor={{strokeDasharray:"3 3"}}/><Scatter data={rows} fill="#f48fab" fillOpacity={.63}/>
   </ScatterChart>
  </ResponsiveContainer><p className="qp-viz-note">{rows.length} sampled numeric observations.</p></div>;
 }
@@ -261,7 +261,7 @@ function Waterfall({data}:{data:CustomPanelData}){
 }
 function TreemapView({data}:{data:CustomPanelData}){
  const points=data.points.slice(0,20).map(p=>({name:p.label,size:p.value}));
- return <div className="qp-viz-chart" style={{height:300}}><ResponsiveContainer width="100%" height="100%"><Treemap data={points} dataKey="size" nameKey="name" aspectRatio={4/3} stroke="#fff" fill="#55c9dc"><Tooltip/></Treemap></ResponsiveContainer></div>;
+ return <div className="qp-viz-chart" style={{height:300}}><ResponsiveContainer width="100%" height="100%"><Treemap data={points} dataKey="size" nameKey="name" aspectRatio={4/3} stroke="#fff" fill="#61e0b0"><Tooltip/></Treemap></ResponsiveContainer></div>;
 }
 function Waffle({data}:{data:CustomPanelData}){
  const points=data.points.filter(p=>p.value>0).slice(0,5);
@@ -299,7 +299,7 @@ export default function SpecialVisual({spec,data}:{spec:CustomPanelSpec;data:Cus
  if(["scatter","bubble"].includes(spec.chart))return <BubbleScatter spec={spec} data={data}/>;
  if(spec.chart==="correlation")return <Correlation data={data}/>;
  if(spec.chart==="parallel")return <Parallel data={data}/>;
- if(spec.chart==="sparkline")return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={135}><LineChart data={data.points}><Tooltip/><Line type="monotone" dataKey="value" stroke="#7898ff" strokeWidth={2.5} dot={false}/></LineChart></ResponsiveContainer><p className="qp-viz-note">Tiny trend across {data.points.length} periods.</p></div>;
- if(spec.chart==="combo")return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={290}><ComposedChart data={data.points}><CartesianGrid stroke="#405673" strokeDasharray="3 3"/><XAxis dataKey="label" tick={{fontSize:10}}/><YAxis yAxisId="left" tick={{fontSize:10}}/><YAxis yAxisId="right" orientation="right" tick={{fontSize:10}}/><Tooltip/><Bar name={spec.metric||"Measure 1"} dataKey="value" yAxisId="left" fill="#55c9dc"/><Line name={spec.secondaryMetric||"Measure 2"} dataKey="secondValue" yAxisId="right" stroke="#d5e0f3" strokeWidth={2} dot={{r:2}}/></ComposedChart></ResponsiveContainer></div>;
+ if(spec.chart==="sparkline")return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={135}><LineChart data={data.points}><Tooltip/><Line type="monotone" dataKey="value" stroke="#61e0b0" strokeWidth={2.5} dot={false}/></LineChart></ResponsiveContainer><p className="qp-viz-note">Tiny trend across {data.points.length} periods.</p></div>;
+ if(spec.chart==="combo")return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={290}><ComposedChart data={data.points}><CartesianGrid stroke="#273449" strokeDasharray="3 3"/><XAxis dataKey="label" tick={{fontSize:10}}/><YAxis yAxisId="left" tick={{fontSize:10}}/><YAxis yAxisId="right" orientation="right" tick={{fontSize:10}}/><Tooltip/><Bar name={spec.metric||"Measure 1"} dataKey="value" yAxisId="left" fill="#f4b76b"/><Line name={spec.secondaryMetric||"Measure 2"} dataKey="secondValue" yAxisId="right" stroke="#d5e0f3" strokeWidth={2} dot={{r:2}}/></ComposedChart></ResponsiveContainer></div>;
  return <p className="qp-viz-note">This visualization has no supported renderer.</p>;
 }

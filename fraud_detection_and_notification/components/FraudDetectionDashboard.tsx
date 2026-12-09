@@ -902,7 +902,7 @@ export default function FraudDetectionDashboard() {
   };
 
   return (
-    <div className="datasets-panel">
+    <div className="datasets-panel qp-v2-fraud">
       {/* SECTION HEADER (MATCHING MAIN) */}
       <div className="section-eyebrow">
         SECURITY & REAL-TIME AUDIT MONITORING
@@ -910,13 +910,13 @@ export default function FraudDetectionDashboard() {
 
       <div className="section-heading">
         <div>
-          <h1>Fraud Detection & Live Change Log</h1>
+          <h1>Fraud monitoring</h1>
           <p>
             Real-time change monitoring, automated anomaly detection, and tamper-resistant audit logs for all connected datasets.
           </p>
         </div>
 
-        <div className="fd-toolbar-actions">
+        <details className="qp-v2-fraud-actions"><summary>Monitoring controls &amp; exports</summary><div className="fd-toolbar-actions">
           {/* EMAIL ALERT CHANNEL BADGE */}
           {emailSettings?.recipientEmail && (
             <div
@@ -1042,7 +1042,7 @@ export default function FraudDetectionDashboard() {
             />
             {checking ? "Checking..." : "Check Now"}
           </button>
-        </div>
+        </div></details>
       </div>
 
       {/* NEW ALERT TOAST NOTICE */}
@@ -1100,7 +1100,7 @@ export default function FraudDetectionDashboard() {
       )}
 
       {/* METRIC STAT CARDS (MATCHING MAIN .stat-grid) */}
-      <div className="stat-grid">
+      <div className="qp-v2-module-label">LIVE OVERVIEW</div><div className="stat-grid qp-v2-fraud-metrics">
         <div className="stat-card">
           <Layers size={20} />
           <span>Total Changes Recorded</span>
@@ -1134,7 +1134,7 @@ export default function FraudDetectionDashboard() {
       </div>
 
       {/* FILTER & TOOLBAR (MATCHING MAIN) */}
-      <div className="fd-filter-bar">
+      <div className="qp-v2-module-label">EVENT EXPLORER</div><div className="fd-filter-bar">
         <div className="fd-filter-controls">
           {/* DATASET SELECTOR */}
           <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>

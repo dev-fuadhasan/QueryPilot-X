@@ -23,7 +23,7 @@ export default function DatasetsPanel({ tables, loading, onRefresh, selectedTabl
   const allColumns = tables.reduce((sum, table) => sum + table.columns.length, 0);
 
   return (
-    <section className="qp-datasets-modern">
+    <section className="qp-datasets-modern qp-v2-datasets">
       <header className="qp-datasets-heading">
         <div>
           <div className="qp-data-eyebrow"><Database size={15}/> DATA EXPLORER</div>
@@ -35,6 +35,8 @@ export default function DatasetsPanel({ tables, loading, onRefresh, selectedTabl
         </button>
       </header>
 
+      <div className="qp-data-layout">
+        <section className="qp-data-tables" aria-label="Available tables">
       <div className="qp-data-stats">
         <div className="qp-data-stat"><span className="qp-data-stat-icon"><Database size={19}/></span>
           <div><span>Tables</span><strong>{tables.length}</strong></div></div>
@@ -44,8 +46,7 @@ export default function DatasetsPanel({ tables, loading, onRefresh, selectedTabl
           <div><span>Access</span><strong className="qp-data-safe"><CheckCircle2 size={16}/> Read only</strong></div></div>
       </div>
 
-      <div className="qp-data-layout">
-        <section className="qp-data-tables" aria-label="Available tables">
+
           <div className="qp-data-panel-title"><h3>Tables</h3><span>{filteredTables.length} of {tables.length}</span></div>
           <label className="qp-data-search"><Search size={17}/>
             <input value={tableSearch} onChange={event => setTableSearch(event.target.value)}

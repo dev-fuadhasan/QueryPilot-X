@@ -11,7 +11,7 @@ import type { AnalysisResponse, AnalysisResult, ChartDetails, Clarification, Fig
 
 type Props = { tables: Table[]; loading: boolean; onRefresh: () => void; projectName: string; projectRef: string; aiEnabled: boolean };
 type Message = { role: "user" | "assistant"; text: string };
-const palette = ["#42627d", "#789cb3", "#9bbcc5", "#bd8e7d", "#769d8e", "#d1b17f"];
+const palette = ["#55cfff", "#bd9bff", "#f4b76b", "#61e0b0", "#f48fab", "#7b9dff"];
 
 function asText(value: unknown) {
   if (value === null || value === undefined) return "—";
@@ -33,14 +33,14 @@ function ChartPreview({ report, chart }: { report: AnalysisResult; chart: ChartD
   }
   const axis = <><CartesianGrid stroke="#e9edf0" strokeDasharray="3 3"/><XAxis dataKey={view === "histogram" ? "bin" : chart.x} tick={{ fontSize: 10 }} tickLine={false} axisLine={false}/><YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false}/><Tooltip/></>;
   if (view === "pie" || view === "donut") return <div className="qp-chart-wrap"><ResponsiveContainer width="100%" height={275}><PieChart><Pie data={data} dataKey={chart.y} nameKey={chart.x} cx="50%" cy="50%" outerRadius={94} innerRadius={view === "donut" ? 52 : 0}>{data.map((_, i) => <Cell key={i} fill={palette[i % palette.length]}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer><ChartCategoryLegend rows={data.map(row => ({label:String(row[chart.x] ?? "Unknown"),value:Number(row[chart.y]) || 0}))}/></div>;
-  if (view === "scatter") return <ResponsiveContainer width="100%" height={290}><ScatterChart><CartesianGrid stroke="#eef1f4"/><XAxis type="number" dataKey={chart.x} name={chart.x}/><YAxis type="number" dataKey={chart.y} name={chart.y}/><Tooltip cursor={{ strokeDasharray: "3 3" }}/><Scatter data={data} fill={palette[1]}/></ScatterChart></ResponsiveContainer>;
-  if (view === "line" || view === "area") return <ResponsiveContainer width="100%" height={290}>{view === "line" ? <LineChart data={data} margin={{ top: 15, right: 20, left: 0, bottom: 15 }}>{axis}<Line type="monotone" stroke={palette[0]} dataKey={chart.y} strokeWidth={2.5} dot={{ r: 3 }}/></LineChart> : <AreaChart data={data} margin={{ top: 15, right: 20, left: 0, bottom: 15 }}>{axis}<Area type="monotone" dataKey={chart.y} stroke={palette[0]} fill="#dceaf0" strokeWidth={2}/></AreaChart>}</ResponsiveContainer>;
+  if (view === "scatter") return <ResponsiveContainer width="100%" height={290}><ScatterChart><CartesianGrid stroke="#eef1f4"/><XAxis type="number" dataKey={chart.x} name={chart.x}/><YAxis type="number" dataKey={chart.y} name={chart.y}/><Tooltip cursor={{ strokeDasharray: "3 3" }}/><Scatter data={data} fill={palette[4]}/></ScatterChart></ResponsiveContainer>;
+  if (view === "line" || view === "area") return <ResponsiveContainer width="100%" height={290}>{view === "line" ? <LineChart data={data} margin={{ top: 15, right: 20, left: 0, bottom: 15 }}>{axis}<Line type="monotone" stroke={palette[3]} dataKey={chart.y} strokeWidth={2.5} dot={{ r: 3 }}/></LineChart> : <AreaChart data={data} margin={{ top: 15, right: 20, left: 0, bottom: 15 }}>{axis}<Area type="monotone" dataKey={chart.y} stroke={palette[1]} fill={palette[1]} fillOpacity={.24} strokeWidth={2}/></AreaChart>}</ResponsiveContainer>;
   if (["bar", "horizontal_bar", "grouped_bar", "stacked_bar", "histogram", "lollipop"].includes(view)) {
     const horizontal = view === "horizontal_bar";
     const visibleData = data.slice(0, 24);
     const axisWidth = categoryAxisWidth(visibleData.map(row => String(row[chart.x] ?? "")));
     const fields = ["grouped_bar", "stacked_bar"].includes(view) ? chart.extra || [chart.y] : [view === "histogram" ? "count" : chart.y];
-    const bars = fields.map((field, i) => <Bar key={field} dataKey={field} stackId={view === "stacked_bar" ? "stack" : undefined} fill={palette[i % palette.length]} radius={[3, 3, 0, 0]}/>);
+    const bars = fields.map((field, i) => <Bar key={field} dataKey={field} stackId={view === "stacked_bar" ? "stack" : undefined} fill={palette[(i + (view === "histogram" ? 2 : view === "horizontal_bar" ? 2 : view === "lollipop" ? 5 : 0)) % palette.length]} radius={[3, 3, 0, 0]}/>);
     return <div className="qp-chart-wrap"><ScrollableChart minWidth={horizontal ? axisWidth + 340 : Math.max(560, Math.min(visibleData.length,24)*44)}><ResponsiveContainer width="100%" height={horizontal ? Math.max(260,visibleData.length*58) : 350}><BarChart data={visibleData} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 15, right: 22, left: 6, bottom: 25 }}><CartesianGrid stroke="#edf0f3" strokeDasharray="3 3"/>{horizontal ? <><XAxis type="number"/><YAxis width={axisWidth} type="category" dataKey={chart.x} interval={0} tickLine={false} tick={<CategoryTick width={axisWidth}/>} /></> : <><XAxis dataKey={view === "histogram" ? "bin" : chart.x} tick={{ fontSize: 10 }} angle={-34} height={85} textAnchor="end" interval={0}/><YAxis tick={{ fontSize: 10 }}/></>}<Tooltip/>{bars}</BarChart></ResponsiveContainer></ScrollableChart>{horizontal && <FullCategoryLabels labels={visibleData.map(row => String(row[chart.x] ?? ""))}/>} {data.length > 24 && <p className="qp-chart-caption">Chart shows the first 24 results; the supporting table contains the remaining values.</p>}</div>;
   }
   return <p className="figure-fallback-note">This figure needs the Matplotlib plotting service. The query values are available in the table below.</p>;
@@ -162,15 +162,15 @@ export default function SmartWorkspace({ tables, loading, onRefresh, projectName
   }
 
   return <div className={"smart-workspace intelligence-active qp-unified-shell" + (tab === "analysis" ? " qp-chat-mode" : "")}>
-    <header className="canvas-top">
-        <div className="canvas-heading"><h1>QueryPilot Studio</h1><p>{projectName}</p></div>
+    <header className="canvas-top qp-v2-studio-header">
+        <div className="canvas-heading"><span className="qp-v2-eyebrow">INTELLIGENCE / {tab.toUpperCase()}</span><h1>{tab === "studio" ? "Analytics overview" : tab === "analysis" ? "Ask your data" : "Connected datasets"}</h1><p>{projectName}</p></div>
         <div className="canvas-controls">
           <div className="canvas-scope"><label htmlFor="analysis-scope">Analyze table</label><select id="analysis-scope" value={selectedTable} disabled={busy} onChange={event => selectAnalysisTable(event.target.value)}><option value="all">All tables</option>{tables.map(table => <option key={table.name} value={table.name}>{table.name}</option>)}</select></div>
           <div className="canvas-tabs"><button type="button" className={tab === "studio" ? "selected" : ""} onClick={() => setTab("studio")}><BarChart3 size={15}/> Dashboard</button><button type="button" className={tab === "analysis" ? "selected" : ""} onClick={() => setTab("analysis")}><MessageSquare size={15}/> Ask AI</button><button type="button" className={tab === "datasets" ? "selected" : ""} onClick={() => setTab("datasets")}><Database size={15}/> Datasets</button></div>
         </div>
     </header>
     <div className="qp-studio-content">
-      <main className="analysis-canvas">
+      <main className="analysis-canvas qp-v2-results">
       <div className="canvas-results qp-studio-host" style={{display:tab === "studio" ? "block":"none"}}>
         <IntelligenceStudio tables={tables} selectedTable={selectedTable} onSelectTable={selectAnalysisTable} projectRef={projectRef} projectName={projectName} ready={scopeReady && !loading}/>
       </div>
@@ -217,7 +217,7 @@ export default function SmartWorkspace({ tables, loading, onRefresh, projectName
       </div>
       </section>}
     </main>
-    {tab === "analysis" && <aside className="ai-chat qp-chat-sidebar" aria-label="Ask AI chat panel"><header className="ai-chat-top"><div className="ai-avatar"><MessageSquare size={19}/></div><div><h2>QueryPilot AI</h2><p>Ask about your connected data</p></div><span className="qp-chat-presence" title="Chat available"/></header>
+    {tab === "analysis" && <aside className="ai-chat qp-chat-sidebar qp-v2-chat" aria-label="Ask AI chat panel"><header className="ai-chat-top"><div className="ai-avatar"><MessageSquare size={19}/></div><div><h2>QueryPilot AI</h2><p>Ask about your connected data</p></div><span className="qp-chat-presence" title="Chat available"/></header>
       <div className="ai-chat-history"><div className="chat-greeting"><div className="chat-greeting-icon"><BarChart3 size={19}/></div><h3>What would you like to know?</h3><p>Use the chat to explore your selected table. Results appear in the workspace.</p></div>{messages.map((message, i) => <div className={"chat-message " + message.role} key={i}><span>{message.text}</span></div>)}{busy && <div className="chat-loading"><LoaderCircle className="spinning" size={15}/> Checking your data...</div>}<div ref={chatBottom}/></div>
       <form className="ai-chat-form qp-chat-composer" onSubmit={event => { event.preventDefault(); void ask(question); }}>
         <div className="qp-chat-composer-box">

@@ -216,7 +216,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
   };
 
   return (
-    <div className="datasets-panel profile-shell">
+    <div className="datasets-panel profile-shell qp-v2-settings">
       {/* HEADER */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
         <div>
@@ -269,6 +269,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
         </div>
       )}
 
+      <div className="qp-v2-settings-grid">
       {/* SIMPLE ACCOUNT CARD */}
       <div
         style={{
@@ -445,6 +446,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
             </button>
           </div>
         </form>
+      </div>
       </div>
     </div>
   );

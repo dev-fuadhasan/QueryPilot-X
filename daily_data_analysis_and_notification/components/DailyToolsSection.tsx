@@ -825,13 +825,13 @@ export default function DailyToolsSection({
                 <div className={styles.chartBox} aria-label="Smart day comparison bar chart">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={comparisonChartData} margin={{ top: 10, right: 16, left: 4, bottom: 8 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e4ecec" />
-                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#546472" }} />
-                      <YAxis tick={{ fontSize: 11, fill: "#546472" }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#273449" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#a0aec5" }} />
+                      <YAxis tick={{ fontSize: 11, fill: "#a0aec5" }} />
                       <Tooltip />
                       <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Bar dataKey="Current" fill="#7898ff" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="Reference" fill="#55c9dc" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Current" fill="#55cfff" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Reference" fill="#b5a0ff" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

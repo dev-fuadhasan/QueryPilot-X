@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, ChevronRight, FolderGit2, LockKeyhole, LogOut, Menu, ShieldCheck, ShieldAlert, User, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, ChevronRight, FolderGit2, LockKeyhole, LogOut, Menu, ShieldAlert, User, X } from "lucide-react";
 import type { Table } from "@features/smart_data_analysis_and_visualization/components/DatasetsPanel";
 import DailyAnalysisDashboard from "@features/daily_data_analysis_and_notification/components/DailyAnalysisDashboard";
 import FraudDetectionDashboard from "@features/fraud_detection_and_notification/components/FraudDetectionDashboard";
@@ -142,31 +142,12 @@ export default function Home() {
 
   return (
     <div className={"app" + (screen === "home" ? " auth-app qp-public-home" : screen === "setup" ? " auth-app" : "")}>
-      {(screen === "home" || screen === "setup") && (
-        <header className="front-nav">
-          <div className="front-nav-inner">
-            <a href="#top" className="front-brand" onClick={(e) => { e.preventDefault(); setScreen("home"); window.scrollTo({ top: 0, behavior: "auto" }); }}>
-              <img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={34} height={34}/>
-              <span>Query<strong>Pilot</strong></span>
-            </a>
-            {screen === "home" && <nav className="front-nav-links" aria-label="Primary">
-              <a href="#features">Platform</a>
-              <a href="#ask-ai">Ask AI</a>
-              <a href="#workflow">Workflow</a>
-            </nav>}
-            <div className="front-nav-actions">
-              <button type="button" className="front-nav-cta" onClick={beginSetup}>
-                {screen === "setup" ? "Supabase Setup" : "Connect Workspace"} <ArrowRight size={14}/>
-              </button>
-            </div>
-          </div>
-        </header>
-      )}
+      {screen === "setup" && <header className="qp-v2-setup-nav"><a href="#top" onClick={e=>{e.preventDefault();setScreen("home");}}><img src="/querypilot-logo.svg" width={32} height={32} alt=""/>Query<strong>Pilot</strong></a><span>Secure workspace connection</span></header>}
 
       {!session && <div className="loading-screen"><img className="loading-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={54} height={54}/><p>Loading QueryPilot...</p></div>}
 
-      {session && (screen === "home" || screen === "setup") && (
-        <main id="top" className={"welcome login-landing" + (screen === "home" ? " qp-public-hero" : "")} aria-label={screen === "home" ? "QueryPilot introduction" : "QueryPilot sign in"}>
+      {session && screen === "setup" && (
+        <main id="top" className="welcome login-landing qp-v2-setup" aria-label="QueryPilot sign in">
           <section className="login-media" aria-label="QueryPilot introduction">
             <div className="login-video-wrap">
               <div className="login-video-chrome" aria-hidden="true">
@@ -189,23 +170,6 @@ export default function Home() {
           </section>
 
           <section className="login-content" aria-live="polite">
-            {screen === "home" ? (
-              <div className="login-copy">
-                <div className="login-kicker"><span className="login-kicker-line" /> AI-POWERED BUSINESS INTELLIGENCE</div>
-                <h1>Know your data.<br/><span>See what matters.</span></h1>
-                <p>Bring your database, intelligent analytics, recurring reports and fraud monitoring into one connected workspace. Go from questions to evidence — without switching tools.</p>
-                <div className="login-features">
-                  <span><BarChart3 size={16}/> Smart analytics</span>
-                  <span><Bell size={16}/> Daily insights</span>
-                  <span><ShieldCheck size={16}/> Secure monitoring</span>
-                </div>
-                <div className="qp-hero-actions">
-                  <button type="button" className="primary login-cta" onClick={beginSetup}>Connect your workspace <ArrowRight size={18}/></button>
-                  <a className="qp-hero-explore" href="#features">Explore platform <ArrowRight size={15}/></a>
-                </div>
-                <div className="login-footnote"><LockKeyhole size={14}/> Secure access, powered by Supabase</div>
-              </div>
-            ) : (
               <div className="login-copy login-setup-copy">
                 <button className="back login-inline-back" type="button" onClick={() => { setError(""); setScreen(session.connected ? "dashboard" : "home"); }}>
                   <ArrowLeft size={15}/> Back
@@ -260,162 +224,28 @@ export default function Home() {
                 )}
                 <div className="login-footnote"><LockKeyhole size={14}/> Encrypted session · Supabase authorization</div>
               </div>
-            )}
             <div className="login-bottom-note"><span>ANALYZE</span><span className="login-separator"/><span>UNDERSTAND</span><span className="login-separator"/><span>ACT</span></div>
           </section>
         </main>
       )}
 
-      {session && screen === "home" && <LandingPage onStart={beginSetup} />}
+      {session && screen === "home" && <LandingPage onStart={()=>{beginSetup();window.scrollTo({top:0,behavior:"auto"});}} />}
 
       {session && (screen === "dashboard" || screen === "daily-analysis" || screen === "fraud-detection" || screen === "profile") && (
-        <div className="workspace qp-enterprise-shell">
-          {mobileNavOpen && (
-            <div
-              className="qp-sidebar-backdrop"
-              onClick={() => setMobileNavOpen(false)}
-              aria-hidden="true"
-            />
-          )}
-
-          <aside className={"qp-sidebar " + (mobileNavOpen ? "open" : "")} aria-label="Primary workspace navigation">
-            <div className="qp-sidebar-top">
-              <div className="qp-sidebar-brand">
-                <img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={30} height={30}/>
-                <span>Query<strong>Pilot</strong></span>
-              </div>
-              <button
-                type="button"
-                className="qp-sidebar-close"
-                aria-label="Close navigation menu"
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <X size={16}/>
-              </button>
-            </div>
-
-            <div className="qp-sidebar-project">
-              <span className="qp-sidebar-project-dot" />
-              <div className="qp-sidebar-project-meta">
-                <small>CONNECTED PROJECT</small>
-                <strong>{session.projectName || "Supabase project"}</strong>
-              </div>
-            </div>
-
-            <nav className="qp-sidebar-nav" aria-label="Workspace modules">
-              <div className="qp-nav-group">
-                <span className="qp-nav-label">INTELLIGENCE</span>
-                <button
-                  type="button"
-                  className={"qp-nav-item " + (screen === "dashboard" ? "active" : "")}
-                  aria-current={screen === "dashboard" ? "page" : undefined}
-                  onClick={() => navigateToScreen("dashboard")}
-                >
-                  <BarChart3 size={16}/>
-                  <span>Smart Dashboard &amp; Analysis</span>
-                </button>
-                <button
-                  type="button"
-                  className={"qp-nav-item " + (screen === "daily-analysis" ? "active" : "")}
-                  aria-current={screen === "daily-analysis" ? "page" : undefined}
-                  onClick={() => navigateToScreen("daily-analysis")}
-                >
-                  <Bell size={16}/>
-                  <span>Smart Data Understanding</span>
-                </button>
-              </div>
-
-              <div className="qp-nav-group">
-                <span className="qp-nav-label">SECURITY &amp; AUDIT</span>
-                <button
-                  type="button"
-                  className={"qp-nav-item " + (screen === "fraud-detection" ? "active" : "")}
-                  aria-current={screen === "fraud-detection" ? "page" : undefined}
-                  onClick={() => navigateToScreen("fraud-detection")}
-                >
-                  <ShieldAlert size={16}/>
-                  <span>Fraud Detection</span>
-                </button>
-              </div>
-
-              <div className="qp-nav-group">
-                <span className="qp-nav-label">SETTINGS</span>
-                <button
-                  type="button"
-                  className={"qp-nav-item " + (screen === "profile" ? "active" : "")}
-                  aria-current={screen === "profile" ? "page" : undefined}
-                  onClick={() => navigateToScreen("profile")}
-                >
-                  <User size={16}/>
-                  <span>Profile &amp; Email Alerts</span>
-                </button>
-              </div>
+        <div className="workspace qp-v2-shell">
+          <header className="qp-v2-command">
+            <a className="qp-v2-brand" href="#" onClick={event=>{event.preventDefault();navigateToScreen("dashboard");}}><img src="/querypilot-logo.svg" width={32} height={32} alt="QueryPilot"/><span>Query<strong>Pilot</strong></span></a>
+            <div className="qp-v2-project"><span className="qp-v2-live-dot"/><div><small>WORKSPACE</small><strong>{session.projectName || "Supabase project"}</strong></div></div>
+            <nav className={"qp-v2-navigation"+(mobileNavOpen?" is-open":"")} aria-label="Workspace navigation">
+              <button type="button" aria-current={screen==="dashboard"?"page":undefined} onClick={()=>navigateToScreen("dashboard")}><BarChart3 size={18}/><span>Analytics</span></button>
+              <button type="button" aria-current={screen==="daily-analysis"?"page":undefined} onClick={()=>navigateToScreen("daily-analysis")}><Bell size={18}/><span>Reporting</span></button>
+              <button type="button" aria-current={screen==="fraud-detection"?"page":undefined} onClick={()=>navigateToScreen("fraud-detection")}><ShieldAlert size={18}/><span>Fraud monitor</span></button>
             </nav>
-
-            <div className="qp-sidebar-footer">
-              <button type="button" className="qp-sidebar-action" onClick={() => navigateToScreen("setup")}>
-                <FolderGit2 size={15}/>
-                <span>Switch Project</span>
-              </button>
-              <button type="button" className="qp-sidebar-action danger" disabled={busy} onClick={disconnect}>
-                <LogOut size={15}/>
-                <span>Disconnect</span>
-              </button>
-            </div>
-          </aside>
-
-          <div className="qp-main-column">
-            <header className="qp-topbar">
-              <div className="qp-topbar-left">
-                <button
-                  type="button"
-                  className="qp-mobile-menu-btn"
-                  aria-label="Open navigation menu"
-                  onClick={() => setMobileNavOpen(true)}
-                >
-                  <Menu size={18}/>
-                </button>
-                <div className="qp-breadcrumb" aria-label="Breadcrumb">
-                  <span>QueryPilot</span>
-                  <ChevronRight size={14}/>
-                  <strong>{activeScreenTitle}</strong>
-                </div>
-              </div>
-
-              <div className="qp-topbar-right">
-                <span className="qp-topbar-status">
-                  <i/>
-                  <span>{session.projectName || "Supabase project"}</span>
-                </span>
-                <button
-                  type="button"
-                  className={"qp-topbar-btn " + (screen === "profile" ? "active" : "")}
-                  onClick={() => navigateToScreen("profile")}
-                  title="Profile & Notification Settings"
-                >
-                  <User size={14}/>
-                  <span>Profile</span>
-                </button>
-                <button
-                  type="button"
-                  className="qp-topbar-btn"
-                  onClick={() => navigateToScreen("setup")}
-                >
-                  Switch
-                </button>
-                <button
-                  type="button"
-                  className="qp-topbar-icon-btn"
-                  title="Disconnect"
-                  aria-label="Disconnect"
-                  disabled={busy}
-                  onClick={disconnect}
-                >
-                  <LogOut size={15}/>
-                </button>
-              </div>
-            </header>
-
+            <div className="qp-v2-account"><button type="button" title="Switch project" aria-label="Switch project" onClick={()=>navigateToScreen("setup")}><FolderGit2 size={19}/></button><button type="button" title="Profile and notifications" aria-label="Profile and notifications" aria-current={screen==="profile"?"page":undefined} onClick={()=>navigateToScreen("profile")}><User size={19}/></button><button type="button" title="Disconnect" aria-label="Disconnect" disabled={busy} onClick={disconnect}><LogOut size={18}/></button></div>
+            <button type="button" className="qp-v2-menu" aria-label="Toggle workspace navigation" aria-expanded={mobileNavOpen} onClick={()=>setMobileNavOpen(open=>!open)}>{mobileNavOpen?<X size={22}/>:<Menu size={22}/>}</button>
+          </header>
+          <div className="qp-main-column qp-v2-main">
+            <div className="qp-v2-context"><span>Workspace <ChevronRight size={13}/> {activeScreenTitle}</span><span><i className="qp-v2-live-dot"/> Connected</span></div>
             <div className="workspace-body">
               <main className="main-panel smart-main" style={{display:screen === "dashboard" ? undefined : "none"}}>
                 <SmartWorkspace tables={tables} loading={loadingTables} onRefresh={() => void loadTables()} projectName={session.projectName || "Supabase project"} projectRef={session.projectRef || "connected-project"} aiEnabled={session.aiEnabled}/>
@@ -429,7 +259,7 @@ export default function Home() {
       )}
 
       {error && <div className="error" role="alert"><span>{error}</span><button onClick={() => setError("")} aria-label="Close message">×</button></div>}
-      {(screen === "home" || screen === "setup") && <div className="footer">QUERY PILOT <span>·</span> DATA MADE CLEAR</div>}
+      
     </div>
   );
 }
