@@ -1089,18 +1089,9 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
     <div className={styles.shell+" qp-v2-reporting"}>
       {/* Header */}
       <header className={styles.topBar}>
-        <div className={styles.topLeft}>
-          <button type="button" className={styles.backLink} onClick={onBack}>
-            <ArrowLeft size={13} /> Back to Smart Dashboard
-          </button>
-          <span className={styles.eyebrow}>REPORT AUTOMATION &amp; LIVE INTELLIGENCE</span>
-          <h1 className={styles.pageTitle}>Reporting &amp; intelligence</h1>
-          <p className={styles.pageSubtitle}>
-            Automated PDF reporting and all 7 live Smart Analysis tools displayed directly in one unified view.
-          </p>
-        </div>
+        <div className={styles.topLeft}><h1 className={styles.pageTitle}>Reporting &amp; intelligence</h1><span className={styles.pageSubtitle}>Scheduled reports and live analysis</span></div>
 
-        <div className={styles.topActions}>
+        <div className={styles.topActions}><a className={styles.jumpLink} href="#qp-analysis-tools">Analysis tools ↓</a><button type="button" className={styles.backLink} onClick={onBack}><ArrowLeft size={13}/> Dashboard</button>
           <span className={styles.freshnessChip} title="Analysis refreshes on dataset changes and manual refresh (on-demand)">
             <Clock size={13} />
             {lastRefreshedAt
@@ -1177,8 +1168,8 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         onRefreshAll={() => void handleRefreshAll()}
       />
 
-      <div className="qp-v2-reporting-layout">
-      <aside className="qp-v2-reporting-automation" aria-label="Report automation"><div className="qp-v2-module-label">01 / AUTOMATE</div>
+      <div className="qp-v3-reporting-layout">
+      <section className="qp-v3-reporting-automation" aria-label="Report automation and latest report">
       <DailyReportPanel
         settings={settings}
         selectedDataset={selectedDataset}
@@ -1204,8 +1195,8 @@ export default function DailyAnalysisDashboard({ onBack }: Props) {
         onDownloadPdf={report => handleDownloadPdf(report)}
       />
 
-      </aside>
-      <section className="qp-v2-reporting-tools" aria-label="Analysis tools"><div className="qp-v2-module-label">02 / EXPLORE</div>
+      </section>
+      <section id="qp-analysis-tools" className="qp-v3-reporting-tools" aria-label="Analysis tools">
       <DailyToolsSection
         intelligence={intelligence}
         loadingIntelligence={loadingIntelligence}

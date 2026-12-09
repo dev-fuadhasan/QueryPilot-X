@@ -163,9 +163,9 @@ export default function SmartWorkspace({ tables, loading, onRefresh, projectName
 
   return <div className={"smart-workspace intelligence-active qp-unified-shell" + (tab === "analysis" ? " qp-chat-mode" : "")}>
     <header className="canvas-top qp-v2-studio-header">
-        <div className="canvas-heading"><span className="qp-v2-eyebrow">INTELLIGENCE / {tab.toUpperCase()}</span><h1>{tab === "studio" ? "Analytics overview" : tab === "analysis" ? "Ask your data" : "Connected datasets"}</h1><p>{projectName}</p></div>
+        <div className="canvas-heading"><h1>{tab === "studio" ? "Analytics" : tab === "analysis" ? "Ask AI" : "Datasets"}</h1><span className="qp-v3-project-name" title={projectName}>{projectName}</span></div>
         <div className="canvas-controls">
-          <div className="canvas-scope"><label htmlFor="analysis-scope">Analyze table</label><select id="analysis-scope" value={selectedTable} disabled={busy} onChange={event => selectAnalysisTable(event.target.value)}><option value="all">All tables</option>{tables.map(table => <option key={table.name} value={table.name}>{table.name}</option>)}</select></div>
+          <div className="canvas-scope"><label htmlFor="analysis-scope">Dataset</label><select id="analysis-scope" value={selectedTable} disabled={busy} onChange={event => selectAnalysisTable(event.target.value)}><option value="all">All tables</option>{tables.map(table => <option key={table.name} value={table.name}>{table.name}</option>)}</select></div>
           <div className="canvas-tabs"><button type="button" className={tab === "studio" ? "selected" : ""} onClick={() => setTab("studio")}><BarChart3 size={15}/> Dashboard</button><button type="button" className={tab === "analysis" ? "selected" : ""} onClick={() => setTab("analysis")}><MessageSquare size={15}/> Ask AI</button><button type="button" className={tab === "datasets" ? "selected" : ""} onClick={() => setTab("datasets")}><Database size={15}/> Datasets</button></div>
         </div>
     </header>

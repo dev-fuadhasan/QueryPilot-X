@@ -274,9 +274,9 @@ export default function DailyReportPanel({
   const hasManualDates = Boolean(manualStartDate.trim() || manualEndDate.trim());
 
   return (
-    <section className={styles.twoCol} aria-label="Report Automation">
+    <section className={`${styles.twoCol} ${styles.reportPair}`} aria-label="Report Automation">
       {/* Left column: Unified Report Automation (Schedule + Reference Period & Manual Date PDF Generator) */}
-      <div className={styles.card}>
+      <div className={`${styles.card} ${styles.reportCard}`}>
         <div className={styles.cardHeader}>
           <div className={styles.cardTitleGroup}>
             <h2 className={styles.cardTitle}>
@@ -585,7 +585,7 @@ export default function DailyReportPanel({
       </div>
 
       {/* Right column: Latest Stored PDF Report */}
-      <div className={styles.card}>
+      <div className={`${styles.card} ${styles.reportCard}`}>
         <div className={styles.cardHeader}>
           <div className={styles.cardTitleGroup}>
             <h3 className={styles.cardTitle}>

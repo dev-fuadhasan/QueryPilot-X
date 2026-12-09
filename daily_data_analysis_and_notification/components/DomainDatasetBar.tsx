@@ -39,7 +39,7 @@ export default function DomainDatasetBar({
 
   return (
     <section className={styles.selectorBar} aria-label="Dataset selection">
-      <div className={styles.selectorRow} style={{ gridTemplateColumns: "minmax(240px, 1fr) auto" }}>
+      <div className={`${styles.selectorRow} ${styles.datasetRow}`}>
         <div className={styles.fieldGroup}>
           <label htmlFor="qp-dataset-select" className={styles.fieldLabel}>
             Select Dataset
@@ -95,13 +95,11 @@ export default function DomainDatasetBar({
             </>
           )}
         </div>
-        <span style={{ fontSize: 11, color: "var(--muted, #657c8a)" }}>
-          All 7 tools analyze the selected dataset columns directly
-        </span>
+        
       </div>
 
       {visibleColumns.length > 0 && (
-        <div className={styles.metaPills} aria-label="Active dataset columns">
+        <details className={styles.columnDetails}><summary>{visibleColumns.length} active dataset columns</summary><div className={styles.metaPills} aria-label="Active dataset columns">
           {visibleColumns.slice(0, 14).map(col => (
             <span key={col.name} className={`${styles.badge} ${styles.badgeNeutral}`} style={{ fontWeight: 500 }}>
               {col.name}
@@ -112,7 +110,7 @@ export default function DomainDatasetBar({
               +{visibleColumns.length - 14} more
             </span>
           )}
-        </div>
+        </div></details>
       )}
     </section>
   );

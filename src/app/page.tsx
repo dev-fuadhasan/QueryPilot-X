@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, ChevronRight, FolderGit2, LockKeyhole, LogOut, Menu, ShieldAlert, User, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, FolderGit2, LockKeyhole, LogOut, Menu, ShieldAlert, User, X } from "lucide-react";
 import type { Table } from "@features/smart_data_analysis_and_visualization/components/DatasetsPanel";
 import DailyAnalysisDashboard from "@features/daily_data_analysis_and_notification/components/DailyAnalysisDashboard";
 import FraudDetectionDashboard from "@features/fraud_detection_and_notification/components/FraudDetectionDashboard";
@@ -41,15 +41,6 @@ export default function Home() {
   const [loadingTables, setLoadingTables] = useState(false);
   const [error, setError] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-
-  const activeScreenTitle =
-    screen === "dashboard"
-      ? "Smart Dashboard & Analysis"
-      : screen === "daily-analysis"
-      ? "Smart Data Understanding"
-      : screen === "fraud-detection"
-      ? "Fraud Detection & Live Logs"
-      : "Profile & Email Alerts";
 
   function navigateToScreen(next: Screen) {
     setScreen(next);
@@ -245,7 +236,6 @@ export default function Home() {
             <button type="button" className="qp-v2-menu" aria-label="Toggle workspace navigation" aria-expanded={mobileNavOpen} onClick={()=>setMobileNavOpen(open=>!open)}>{mobileNavOpen?<X size={22}/>:<Menu size={22}/>}</button>
           </header>
           <div className="qp-main-column qp-v2-main">
-            <div className="qp-v2-context"><span>Workspace <ChevronRight size={13}/> {activeScreenTitle}</span><span><i className="qp-v2-live-dot"/> Connected</span></div>
             <div className="workspace-body">
               <main className="main-panel smart-main" style={{display:screen === "dashboard" ? undefined : "none"}}>
                 <SmartWorkspace tables={tables} loading={loadingTables} onRefresh={() => void loadTables()} projectName={session.projectName || "Supabase project"} projectRef={session.projectRef || "connected-project"} aiEnabled={session.aiEnabled}/>

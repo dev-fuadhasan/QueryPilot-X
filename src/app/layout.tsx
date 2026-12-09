@@ -8,6 +8,7 @@ import "./redesign.css";
 import "./midnight.css";
 import "./public-landing.css";
 import "./ui-v2.css";
+import "./ui-v3.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
