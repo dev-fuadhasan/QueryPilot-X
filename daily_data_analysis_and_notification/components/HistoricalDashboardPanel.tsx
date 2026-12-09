@@ -492,11 +492,11 @@ export default function HistoricalDashboardPanel({
                           <stop offset="95%" stopColor="#5B91A3" stopOpacity={0.03} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e4ecec" />
-                      <XAxis dataKey="date" tick={{ fontSize: 10.5, fill: "#546472" }} />
-                      <YAxis tick={{ fontSize: 10.5, fill: "#546472" }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#273449" />
+                      <XAxis dataKey="date" tick={{ fontSize: 10.5, fill: "#a0aec5" }} />
+                      <YAxis tick={{ fontSize: 10.5, fill: "#a0aec5" }} />
                       <Tooltip />
-                      <Area type="monotone" dataKey="value" stroke="#7898ff" strokeWidth={2} fill="url(#qpHistFill)" />
+                      <Area type="monotone" dataKey="value" stroke="#61e0b0" strokeWidth={2} fill="url(#qpHistFill)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -541,11 +541,11 @@ export default function HistoricalDashboardPanel({
                   <div className={styles.chartBox} aria-label="Dimension breakdown bar chart">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={breakdownChartData} layout="vertical" margin={{ top: 4, right: 16, left: 10, bottom: 4 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e4ecec" />
-                        <XAxis type="number" tick={{ fontSize: 10.5, fill: "#546472" }} />
-                        <YAxis dataKey="label" type="category" width={115} tick={{ fontSize: 10.5, fill: "#2F4A63" }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#273449" />
+                        <XAxis type="number" tick={{ fontSize: 10.5, fill: "#a0aec5" }} />
+                        <YAxis dataKey="label" type="category" width={115} tick={{ fontSize: 10.5, fill: "#a0aec5" }} />
                         <Tooltip />
-                        <Bar dataKey="value" fill="#55c9dc" radius={[0, 4, 4, 0]} />
+                        <Bar dataKey="value" fill="#f4b76b" radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

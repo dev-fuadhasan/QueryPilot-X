@@ -23,7 +23,7 @@ type Props = {
   lastUpdated: number | null;
   refreshVersion: number;
 };
-const colors = ["#7898ff", "#55c9dc", "#a78bfa", "#5ee0ad", "#405673", "#f5b66e", "#e893ba"];
+const colors = ["#55cfff", "#b5a0ff", "#f4b76b", "#61e0b0", "#f48fab", "#7b9dff", "#c8df72"];
 const panelKinds: { value: DashboardPanelKind; label: string }[] = [
   { value: "kpi", label: "KPI overview" },
   { value: "trend", label: "Time-series chart" },
@@ -290,8 +290,8 @@ export default function DashboardBuilder({ bundle, projectRef, overview, drivers
       if (!trend.length) return <p className="qp-chart-empty">No usable date column or dated observations. Choose a dataset with a date field to enable trends.</p>;
       return <div className="qp-chart-wrap"><ResponsiveContainer width="100%" height={260}>
         {panel.chart === "area"
-          ? <AreaChart data={trend}><CartesianGrid stroke="#edf3f2" strokeDasharray="3 3"/><XAxis dataKey="period" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Area dataKey="value" name={label} fill="#405673" stroke="#7898ff" strokeWidth={2.5}/></AreaChart>
-          : <LineChart data={trend}><CartesianGrid stroke="#edf3f2" strokeDasharray="3 3"/><XAxis dataKey="period" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Line dataKey="value" name={label} stroke="#7898ff" strokeWidth={2.5} dot={{r:3}}/></LineChart>}
+          ? <AreaChart data={trend}><CartesianGrid stroke="#273449" strokeDasharray="3 3"/><XAxis dataKey="period" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Area dataKey="value" name={label} fill="#6853a2" fillOpacity={.33} stroke="#b5a0ff" strokeWidth={2.5}/></AreaChart>
+          : <LineChart data={trend}><CartesianGrid stroke="#edf3f2" strokeDasharray="3 3"/><XAxis dataKey="period" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Line dataKey="value" name={label} stroke="#55cfff" strokeWidth={2.5} dot={{r:3}}/></LineChart>}
       </ResponsiveContainer></div>;
     }
     if (panel.kind === "drivers") {
@@ -303,7 +303,7 @@ export default function DashboardBuilder({ bundle, projectRef, overview, drivers
           <XAxis type="number" tick={{fontSize:10}}/>
           <YAxis type="category" dataKey="label" width={axisWidth} interval={0} tick={<CategoryTick width={axisWidth}/>} tickLine={false}/>
           <Tooltip/>
-          <Bar dataKey="value" name={label} fill="#55c9dc" radius={[0,5,5,0]}
+          <Bar dataKey="value" name={label} fill="#f4b76b" radius={[0,5,5,0]}
             onClick={(entry) => {
               const data = entry as { payload?: { label?: string } };
               if (data.payload?.label) onSelectGroup(data.payload.label);
@@ -365,7 +365,7 @@ export default function DashboardBuilder({ bundle, projectRef, overview, drivers
         <button type="button" className="qp-open-visual-builder" onClick={()=>openVisualBuilder()}><LayoutGrid size={16}/> Add visualization <Plus size={15}/></button>
       </div>
     </div>
-    <section className="qp-snapshot-card" aria-label="Performance snapshot and filters">
+    <section className="qp-snapshot-card qp-v2-metrics" aria-label="Performance snapshot">
       <header className="qp-snapshot-header">
         <div className="qp-snapshot-heading"><span className="qp-panel-kind-icon"><Activity size={17}/></span><h3>Performance snapshot</h3></div>
         <div className="qp-live-indicator" aria-live="polite">
@@ -375,8 +375,10 @@ export default function DashboardBuilder({ bundle, projectRef, overview, drivers
         </div>
       </header>
       {renderPanel({id:"metrics",kind:"kpi",title:"Performance snapshot",wide:true,chart:"bar"})}
-      <div className="qp-snapshot-divider" role="separator"/>
-      <div className="qp-filter-topline">
+      </section>
+    <details className="qp-v2-filter-drawer" >
+      <summary><span>Refine dashboard</span><small>{filters.length ? filters.length+" active filters" : "All records"}</small></summary>
+      <div className="qp-v2-filter-content"><div className="qp-filter-topline">
         <strong>Dashboard filters</strong>
         <span>Choose up to three dataset fields</span>
       </div>
@@ -419,9 +421,11 @@ export default function DashboardBuilder({ bundle, projectRef, overview, drivers
         </>
       ) : <p className="qp-filter-none">This table has no categorical fields available for filtering.</p>}
       {filterError && <div className="qp-alert" role="status">{filterError}</div>}
-    </section>
-    <div className="qp-dashboard-grid" aria-busy={filterBusy}>
-      {panels.map((panel, index) => <article key={panel.id} className={"qp-dashboard-panel" + (panel.wide ? " wide" : "") + (draggingId === panel.id ? " dragging" : "")} draggable onDragStart={() => setDraggingId(panel.id)} onDragOver={event => event.preventDefault()} onDrop={() => dropPanel(panel.id)} onDragEnd={() => setDraggingId(null)}>
+      </div>
+    </details>
+    <div className="qp-v2-panel-caption"><h3>Data visualizations</h3><span>{panels.length} panels · Drag to reorder</span></div>
+    <div className="qp-dashboard-grid qp-v2-visual-grid" aria-busy={filterBusy}>
+      {panels.map((panel, index) => <article key={panel.id} data-visual-kind={panel.kind} className={"qp-dashboard-panel" + (panel.wide ? " wide" : "") + (draggingId === panel.id ? " dragging" : "")} draggable onDragStart={() => setDraggingId(panel.id)} onDragOver={event => event.preventDefault()} onDrop={() => dropPanel(panel.id)} onDragEnd={() => setDraggingId(null)}>
         <div className="qp-panel-heading">
           <div className="qp-panel-title">
             <span className="qp-panel-kind-icon" aria-hidden="true">
