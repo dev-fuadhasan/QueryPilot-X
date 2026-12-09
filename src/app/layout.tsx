@@ -5,6 +5,7 @@ import "./landing.css";
 import "./ask-ai.css";
 import "./visual-panel.css";
 import "./redesign.css";
+import "./midnight.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#111318",
+  themeColor: "#0d1421",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

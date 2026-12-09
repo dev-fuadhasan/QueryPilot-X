@@ -830,8 +830,8 @@ export default function DailyToolsSection({
                       <YAxis tick={{ fontSize: 11, fill: "#546472" }} />
                       <Tooltip />
                       <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Bar dataKey="Current" fill="#2F4A63" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="Reference" fill="#5B91A3" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Current" fill="#7898ff" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Reference" fill="#55c9dc" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

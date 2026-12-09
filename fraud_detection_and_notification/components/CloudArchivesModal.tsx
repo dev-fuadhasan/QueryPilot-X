@@ -129,14 +129,14 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
     >
       <div
         style={{
-          background: "#ffffff",
+          background: "#141c2a",
           borderRadius: "14px",
           width: "100%",
           maxWidth: "720px",
           maxHeight: "85vh",
           overflowY: "auto",
           boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1)",
-          border: "1px solid #e2e8f0",
+          border: "1px solid #293447",
           display: "flex",
           flexDirection: "column"
         }}
@@ -150,7 +150,7 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            background: "#f8fafc"
+            background: "#141c2a"
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -159,22 +159,22 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
                 width: "36px",
                 height: "36px",
                 borderRadius: "10px",
-                background: "#eff6ff",
-                color: "#2563eb",
+                background: "#192333",
+                color: "#a6b8ff",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                border: "1px solid #bfdbfe"
+                border: "1px solid #293447"
               }}
             >
               <Cloud size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>
+              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#e8edf7" }}>
                 Supabase Cloud Storage Archives
               </h3>
-              <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
-                Private bucket: <code style={{ color: "#2563eb", fontWeight: 600 }}>querypilotx-storage/reports</code>
+              <p style={{ margin: 0, fontSize: "12px", color: "#a5b1c4" }}>
+                Private bucket: <code style={{ color: "#a6b8ff", fontWeight: 600 }}>querypilotx-storage/reports</code>
               </p>
             </div>
           </div>
@@ -183,8 +183,8 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
               onClick={fetchArchives}
               disabled={loading}
               style={{
-                background: "#ffffff",
-                border: "1px solid #cbd5e1",
+                background: "#141c2a",
+                border: "1px solid #293447",
                 borderRadius: "6px",
                 padding: "6px 10px",
                 cursor: "pointer",
@@ -192,7 +192,7 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
                 alignItems: "center",
                 gap: "4px",
                 fontSize: "12px",
-                color: "#475569"
+                color: "#e8edf7"
               }}
               title="Refresh list"
             >
@@ -203,7 +203,7 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
               style={{
                 background: "transparent",
                 border: 0,
-                color: "#94a3b8",
+                color: "#a5b1c4",
                 cursor: "pointer",
                 padding: "4px"
               }}
@@ -218,9 +218,9 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
           {error && (
             <div
               style={{
-                background: "#fef2f2",
-                border: "1px solid #fecaca",
-                color: "#b91c1c",
+                background: "#192333",
+                border: "1px solid #673847",
+                color: "#fda4af",
                 borderRadius: "8px",
                 padding: "10px 14px",
                 fontSize: "12px",
@@ -236,15 +236,15 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
           )}
 
           {loading ? (
-            <div style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}>
+            <div style={{ textAlign: "center", padding: "40px 20px", color: "#a5b1c4" }}>
               <RefreshCw size={24} className="spinning" style={{ margin: "0 auto 10px" }} />
               <p style={{ margin: 0, fontSize: "13px" }}>Querying Supabase Storage bucket objects...</p>
             </div>
           ) : files.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "40px 20px", background: "#f8fafc", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
-              <ShieldCheck size={32} style={{ color: "#94a3b8", margin: "0 auto 10px" }} />
-              <h4 style={{ margin: "0 0 6px", fontSize: "14px", color: "#1e293b" }}>No Cloud Archives Found</h4>
-              <p style={{ margin: 0, fontSize: "12px", color: "#64748b", maxWidth: "400px", marginLeft: "auto", marginRight: "auto" }}>
+            <div style={{ textAlign: "center", padding: "40px 20px", background: "#141c2a", borderRadius: "12px", border: "1px dashed #293447" }}>
+              <ShieldCheck size={32} style={{ color: "#a5b1c4", margin: "0 auto 10px" }} />
+              <h4 style={{ margin: "0 0 6px", fontSize: "14px", color: "#e8edf7" }}>No Cloud Archives Found</h4>
+              <p style={{ margin: 0, fontSize: "12px", color: "#a5b1c4", maxWidth: "400px", marginLeft: "auto", marginRight: "auto" }}>
                 You have not archived any fraud incident reports to Supabase Storage yet. Click &quot;Archive to Cloud&quot; on the dashboard toolbar to create your first encrypted report.
               </p>
             </div>
@@ -254,8 +254,8 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
                 <div
                   key={file.storageKey}
                   style={{
-                    background: "#ffffff",
-                    border: "1px solid #e2e8f0",
+                    background: "#141c2a",
+                    border: "1px solid #293447",
                     borderRadius: "10px",
                     padding: "14px 18px",
                     display: "flex",
@@ -270,8 +270,8 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
                         width: "36px",
                         height: "36px",
                         borderRadius: "8px",
-                        background: "#f1f5f9",
-                        color: "#0f172a",
+                        background: "#192333",
+                        color: "#e8edf7",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -285,7 +285,7 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
                         style={{
                           fontSize: "13px",
                           fontWeight: 700,
-                          color: "#0f172a",
+                          color: "#e8edf7",
                           textOverflow: "ellipsis",
                           overflow: "hidden",
                           whiteSpace: "nowrap"
@@ -293,7 +293,7 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
                       >
                         {file.name}
                       </div>
-                      <div style={{ fontSize: "11px", color: "#64748b", display: "flex", gap: "8px", alignItems: "center" }}>
+                      <div style={{ fontSize: "11px", color: "#a5b1c4", display: "flex", gap: "8px", alignItems: "center" }}>
                         <span>{formatBytes(file.size)}</span>
                         <span>•</span>
                         <span>{new Date(file.createdAt).toLocaleString()}</span>
@@ -306,13 +306,13 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
                       onClick={() => handleDownload(file.storageKey)}
                       disabled={downloadingKey === file.storageKey}
                       style={{
-                        background: "#eff6ff",
-                        border: "1px solid #bfdbfe",
+                        background: "#192333",
+                        border: "1px solid #293447",
                         borderRadius: "6px",
                         padding: "6px 12px",
                         fontSize: "12px",
                         fontWeight: 600,
-                        color: "#1d4ed8",
+                        color: "#a6b8ff",
                         cursor: "pointer",
                         display: "inline-flex",
                         alignItems: "center",
@@ -327,12 +327,12 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
                       onClick={() => handleDelete(file.storageKey)}
                       disabled={deletingKey === file.storageKey}
                       style={{
-                        background: "#fff",
-                        border: "1px solid #fecaca",
+                        background: "#141c2a",
+                        border: "1px solid #673847",
                         borderRadius: "6px",
                         padding: "6px 10px",
                         cursor: "pointer",
-                        color: "#dc2626"
+                        color: "#fda4af"
                       }}
                       title="Delete from cloud"
                     >
@@ -350,13 +350,13 @@ export default function CloudArchivesModal({ isOpen, onClose }: CloudArchivesMod
           style={{
             padding: "14px 24px",
             borderTop: "1px solid #e2e8f0",
-            background: "#f8fafc",
+            background: "#141c2a",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center"
           }}
         >
-          <span style={{ fontSize: "11px", color: "#64748b" }}>
+          <span style={{ fontSize: "11px", color: "#a5b1c4" }}>
             Total files: <strong>{files.length}</strong> | Server-side user namespace isolation active
           </span>
           <button

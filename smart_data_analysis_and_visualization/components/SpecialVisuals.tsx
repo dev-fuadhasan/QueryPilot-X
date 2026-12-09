@@ -3,7 +3,7 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, Treemap, XAxis, YAxis, ZAxis } from "recharts";
 import type { CustomPanelData, CustomPanelSpec, VisualCell, VisualSample } from "../lib/intelligence";
 
-const palette=["#2F4A63","#5B91A3","#CFEAE0","#131B2B"];
+const palette=["#7898ff","#55c9dc","#405673","#d5e0f3"];
 const number=(n:number)=>new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(n);
 const short=(s:string)=>s.length>20?s.slice(0,19)+"…":s;
 export const specialCharts=new Set([
@@ -52,10 +52,10 @@ function TimeSeries({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
  }
  if(!rows.length)return <p className="qp-viz-note">No time-series values.</p>;
  return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={300}>
-  {spec.chart==="stacked_area" ? <AreaChart data={rows}><CartesianGrid stroke="#CFEAE0" strokeDasharray="3 3"/>
+  {spec.chart==="stacked_area" ? <AreaChart data={rows}><CartesianGrid stroke="#405673" strokeDasharray="3 3"/>
    <XAxis dataKey="label" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/>
    {names.map((name,i)=><Area key={name} name={name} dataKey={"v"+i} stackId="stack" stroke={palette[i%4]} fill={palette[i%4]} fillOpacity={.7}/>)}
-  </AreaChart> : <LineChart data={rows}><CartesianGrid stroke="#CFEAE0" strokeDasharray="3 3"/>
+  </AreaChart> : <LineChart data={rows}><CartesianGrid stroke="#405673" strokeDasharray="3 3"/>
    <XAxis dataKey="label" tick={{fontSize:10}}/><YAxis reversed={spec.chart==="bump"} domain={spec.chart==="bump"?[1,names.length]:undefined} tick={{fontSize:10}}/><Tooltip/>
    {names.map((name,i)=><Line key={name} name={name} type="linear" dataKey={"v"+i} stroke={palette[i%4]} strokeWidth={2.4} dot={{r:2}}/>)}
   </LineChart>}
@@ -76,7 +76,7 @@ function Grouped({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}) {
  });
  return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={Math.max(270,rows.length*27)}>
   <BarChart data={rows} margin={{left:14,right:12,bottom:35,top:12}}>
-   <CartesianGrid stroke="#CFEAE0" strokeDasharray="3 3" vertical={false}/>
+   <CartesianGrid stroke="#405673" strokeDasharray="3 3" vertical={false}/>
    <XAxis dataKey="label" tick={{fontSize:9}} interval={0} angle={-24} textAnchor="end" height={66}/>
    <YAxis tick={{fontSize:10}}/><Tooltip/>
    {raw.series.map((name,i)=><Bar key={name} name={name} dataKey={"s"+i} fill={palette[i%4]} stackId={isStack?"combined":undefined} radius={isStack?0:4}/>)}
@@ -113,13 +113,13 @@ function QuantileChart({data,kind}:{data:CustomPanelData;kind:"box"|"violin"}){
  const low=Math.max(min,q1-1.5*(q3-q1)),high=Math.min(max,q3+1.5*(q3-q1));
  const scale=(v:number)=>300-(v-min)/(max-min||1)*235;
  if(kind==="box")return <div className="qp-viz-quantile"><svg role="img" aria-label="Box plot showing quartiles and outlier whiskers" viewBox="0 0 320 330">
-  <line x1="160" y1={scale(low)} x2="160" y2={scale(high)} stroke="#131B2B" strokeWidth="2"/>
-  <line x1="125" y1={scale(low)} x2="195" y2={scale(low)} stroke="#2F4A63" strokeWidth="3"/>
-  <line x1="125" y1={scale(high)} x2="195" y2={scale(high)} stroke="#2F4A63" strokeWidth="3"/>
-  <rect x="111" y={scale(q3)} width="98" height={Math.max(1,scale(q1)-scale(q3))} rx="6" fill="#CFEAE0" stroke="#2F4A63" strokeWidth="2"/>
-  <line x1="111" y1={scale(median)} x2="209" y2={scale(median)} stroke="#131B2B" strokeWidth="4"/>
-  {values.filter(v=>v<low||v>high).slice(0,40).map((v,i)=><circle key={i} cx={136+(i%5)*11} cy={scale(v)} r="3" fill="#5B91A3"/>)}
-  {[0,.25,.5,.75,1].map(p=><g key={p}><line x1="60" x2="75" y1={scale(min+(max-min)*p)} y2={scale(min+(max-min)*p)} stroke="#5B91A3"/><text x="53" y={scale(min+(max-min)*p)+4} textAnchor="end" fontSize="10" fill="#2F4A63">{number(min+(max-min)*p)}</text></g>)}
+  <line x1="160" y1={scale(low)} x2="160" y2={scale(high)} stroke="#d5e0f3" strokeWidth="2"/>
+  <line x1="125" y1={scale(low)} x2="195" y2={scale(low)} stroke="#7898ff" strokeWidth="3"/>
+  <line x1="125" y1={scale(high)} x2="195" y2={scale(high)} stroke="#7898ff" strokeWidth="3"/>
+  <rect x="111" y={scale(q3)} width="98" height={Math.max(1,scale(q1)-scale(q3))} rx="6" fill="#405673" stroke="#7898ff" strokeWidth="2"/>
+  <line x1="111" y1={scale(median)} x2="209" y2={scale(median)} stroke="#d5e0f3" strokeWidth="4"/>
+  {values.filter(v=>v<low||v>high).slice(0,40).map((v,i)=><circle key={i} cx={136+(i%5)*11} cy={scale(v)} r="3" fill="#55c9dc"/>)}
+  {[0,.25,.5,.75,1].map(p=><g key={p}><line x1="60" x2="75" y1={scale(min+(max-min)*p)} y2={scale(min+(max-min)*p)} stroke="#55c9dc"/><text x="53" y={scale(min+(max-min)*p)+4} textAnchor="end" fontSize="10" fill="#7898ff">{number(min+(max-min)*p)}</text></g>)}
  </svg><p>Q1 {number(q1)} · Median {number(median)} · Q3 {number(q3)}</p></div>;
  const sampleGrid=Array.from({length:64},(_,i)=>min+(max-min)*(i/63));
  const sd=Math.sqrt(values.reduce((n,v)=>n+(v-median)**2,0)/values.length);
@@ -129,7 +129,7 @@ function QuantileChart({data,kind}:{data:CustomPanelData;kind:"box"|"violin"}){
  const left=sampleGrid.map((v,i)=>[160-90*densities[i]/maxD,scale(v)]);
  const right=sampleGrid.map((v,i)=>[160+90*densities[i]/maxD,scale(v)]).reverse();
  const path=[...left,...right].map((p,i)=>(i===0?"M":"L")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ")+" Z";
- return <div className="qp-viz-quantile"><svg viewBox="0 0 320 330" role="img" aria-label="Kernel density violin plot"><path d={path} fill="#CFEAE0" stroke="#2F4A63" strokeWidth="2"/><line x1="140" x2="180" y1={scale(median)} y2={scale(median)} stroke="#131B2B" strokeWidth="3"/></svg><p>Median {number(median)} · {values.length} observations</p></div>;
+ return <div className="qp-viz-quantile"><svg viewBox="0 0 320 330" role="img" aria-label="Kernel density violin plot"><path d={path} fill="#405673" stroke="#7898ff" strokeWidth="2"/><line x1="140" x2="180" y1={scale(median)} y2={scale(median)} stroke="#d5e0f3" strokeWidth="3"/></svg><p>Median {number(median)} · {values.length} observations</p></div>;
 }
 function Distribution({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
  const samples=(data.samples||[]).map(p=>p.x).filter(Number.isFinite).sort((a,b)=>a-b);
@@ -142,7 +142,7 @@ function Distribution({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
  if(spec.chart==="histogram"){
   const rows=counts.map((value,i)=>({label:number(min+width*i),value}));
   return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={285}>
-  <BarChart data={rows} barCategoryGap={0} margin={{bottom:8,left:0,right:8}}><CartesianGrid stroke="#CFEAE0"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis tick={{fontSize:10}}/><Tooltip/><Bar dataKey="value" name="Frequency" fill="#5B91A3"/></BarChart></ResponsiveContainer>
+  <BarChart data={rows} barCategoryGap={0} margin={{bottom:8,left:0,right:8}}><CartesianGrid stroke="#405673"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis tick={{fontSize:10}}/><Tooltip/><Bar dataKey="value" name="Frequency" fill="#55c9dc"/></BarChart></ResponsiveContainer>
   <p className="qp-viz-note">Distribution based on a sample of {samples.length} numeric rows.</p></div>;
  }
  const n=samples.length,mean=samples.reduce((a,b)=>a+b,0)/n;
@@ -153,16 +153,16 @@ function Distribution({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
   const density=samples.reduce((sum,v)=>sum+Math.exp(-.5*((x-v)/bandwidth)**2),0)/(n*bandwidth*Math.sqrt(2*Math.PI));
   return {label:number(x),density};
  });
- return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={280}><AreaChart data={rows}><CartesianGrid stroke="#CFEAE0"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis tick={{fontSize:9}}/><Tooltip/><Area dataKey="density" name="Estimated density" stroke="#2F4A63" fill="#CFEAE0" strokeWidth={2} dot={false}/></AreaChart></ResponsiveContainer>
+ return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={280}><AreaChart data={rows}><CartesianGrid stroke="#405673"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis tick={{fontSize:9}}/><Tooltip/><Area dataKey="density" name="Estimated density" stroke="#7898ff" fill="#405673" strokeWidth={2} dot={false}/></AreaChart></ResponsiveContainer>
   <p className="qp-viz-note">Kernel density estimate from {samples.length} sampled observations.</p></div>;
 }
 function BubbleScatter({spec,data}:{spec:CustomPanelSpec;data:CustomPanelData}){
  const rows=(data.samples||[]).map(v=>({x:v.x,y:v.y,z:Math.max(0,v.size??1)}));
  return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={300}>
-  <ScatterChart margin={{left:8,right:20,bottom:14,top:20}}><CartesianGrid stroke="#CFEAE0" strokeDasharray="3 3"/>
+  <ScatterChart margin={{left:8,right:20,bottom:14,top:20}}><CartesianGrid stroke="#405673" strokeDasharray="3 3"/>
   <XAxis type="number" dataKey="x" name={spec.xMetric||"X"} tick={{fontSize:10}}/><YAxis type="number" dataKey="y" name={spec.metric||"Y"} tick={{fontSize:10}}/>
   {spec.chart==="bubble"&&<ZAxis dataKey="z" type="number" range={[25,420]} name={spec.sizeMetric||"Size"}/>}
-  <Tooltip cursor={{strokeDasharray:"3 3"}}/><Scatter data={rows} fill="#5B91A3" fillOpacity={.63}/>
+  <Tooltip cursor={{strokeDasharray:"3 3"}}/><Scatter data={rows} fill="#55c9dc" fillOpacity={.63}/>
   </ScatterChart>
  </ResponsiveContainer><p className="qp-viz-note">{rows.length} sampled numeric observations.</p></div>;
 }
@@ -181,8 +181,8 @@ function Correlation({data}:{data:CustomPanelData}){
  <tbody>{columns.map((a,i)=><tr key={a}><th>{a}</th>{columns.map((b,j)=>{
   const r=corr(i,j);
   return <td key={b} title={a+" vs "+b} style={{
-    backgroundColor:r===null?"#CFEAE0":r>=0?"rgba(91,145,163,"+(.08+Math.abs(r)*.85)+")":"rgba(47,74,99,"+(.08+Math.abs(r)*.85)+")",
-    color:r!==null&&Math.abs(r)>.65?"#fff":"#131B2B"
+    backgroundColor:r===null?"#16332f":r>=0?"rgba(91,145,163,"+(.08+Math.abs(r)*.85)+")":"rgba(47,74,99,"+(.08+Math.abs(r)*.85)+")",
+    color:r!==null&&Math.abs(r)>.65?"#fff":"#e8edf7"
   }}>{r===null?"—":r.toFixed(2)}</td>;
  })}</tr>)}</tbody></table><p className="qp-viz-note">Pearson correlations from {samples.length} complete sampled rows; constant columns show an undefined correlation.</p></div>;
 }
@@ -192,7 +192,7 @@ function Parallel({data}:{data:CustomPanelData}){
  const x=(i:number)=>50+i*520/Math.max(1,names.length-1);
  const y=(i:number,value:number)=>45+230*(1-(value-stats[i].min)/(stats[i].max-stats[i].min||1));
  return <div className="qp-viz-chart"><svg viewBox="0 0 630 330" role="img" aria-label="Parallel coordinates comparing multiple numeric fields">
- {names.map((name,i)=><g key={name}><line x1={x(i)} y1="45" x2={x(i)} y2="275" stroke="#2F4A63" strokeWidth="1.2"/><text x={x(i)} y="305" fontSize="10" fill="#131B2B" textAnchor="middle">{short(name)}</text></g>)}
+ {names.map((name,i)=><g key={name}><line x1={x(i)} y1="45" x2={x(i)} y2="275" stroke="#7898ff" strokeWidth="1.2"/><text x={x(i)} y="305" fontSize="10" fill="#d5e0f3" textAnchor="middle">{short(name)}</text></g>)}
  {samples.map((s,i)=><polyline key={i} points={(s.values||[]).map((v,j)=>x(j)+","+y(j,v)).join(" ")} fill="none" stroke={palette[i%4]} strokeWidth="1.6" opacity=".34"/>)}
  </svg><p className="qp-viz-note">{samples.length} sampled records; each axis normalized independently.</p></div>;
 }
@@ -204,10 +204,10 @@ function Network({data}:{data:CustomPanelData}){
  return <div className="qp-viz-chart"><svg viewBox="0 0 640 360" role="img" aria-label="Bipartite network linking two categorical fields">
  {cells.map((c,i)=>{
   const a=left.indexOf(c.label),b=right.indexOf(c.series);if(a<0||b<0)return null;
-  return <line key={i} x1="174" y1={y(a,left.length)} x2="465" y2={y(b,right.length)} stroke="#5B91A3" strokeWidth={1+5*c.value/max} opacity=".32"/>;
+  return <line key={i} x1="174" y1={y(a,left.length)} x2="465" y2={y(b,right.length)} stroke="#55c9dc" strokeWidth={1+5*c.value/max} opacity=".32"/>;
  })}
- {left.map((name,i)=><g key={name}><circle cx="174" cy={y(i,left.length)} r="7" fill="#2F4A63"/><text x="160" y={y(i,left.length)+3} fontSize="10" textAnchor="end" fill="#131B2B">{short(name)}</text></g>)}
- {right.map((name,i)=><g key={name}><circle cx="465" cy={y(i,right.length)} r="7" fill="#5B91A3"/><text x="480" y={y(i,right.length)+3} fontSize="10" fill="#131B2B">{short(name)}</text></g>)}
+ {left.map((name,i)=><g key={name}><circle cx="174" cy={y(i,left.length)} r="7" fill="#7898ff"/><text x="160" y={y(i,left.length)+3} fontSize="10" textAnchor="end" fill="#d5e0f3">{short(name)}</text></g>)}
+ {right.map((name,i)=><g key={name}><circle cx="465" cy={y(i,right.length)} r="7" fill="#55c9dc"/><text x="480" y={y(i,right.length)+3} fontSize="10" fill="#d5e0f3">{short(name)}</text></g>)}
  </svg><p className="qp-viz-note">Links show positive aggregated relationships between the selected fields.</p></div>;
 }
 function SankeyLike({data}:{data:CustomPanelData}){
@@ -224,8 +224,8 @@ function SankeyLike({data}:{data:CustomPanelData}){
   const y1=l[a].y+l[a].h/2,y2=r[b].y+r[b].h/2;
   return <path key={i} d={"M 175 "+y1+" C 320 "+y1+" 360 "+y2+" 505 "+y2} stroke={palette[a%4]} strokeWidth={Math.max(1,20*c.value/total)} opacity=".42" fill="none"/>;
  })}
- {left.map((name,i)=><g key={name}><rect x="153" y={l[i].y} width="22" height={l[i].h} rx="3" fill={palette[i%4]}/><text x="145" y={l[i].y+l[i].h/2+3} textAnchor="end" fontSize="10" fill="#131B2B">{short(name)}</text></g>)}
- {right.map((name,i)=><g key={name}><rect x="505" y={r[i].y} width="22" height={r[i].h} rx="3" fill={palette[i%4]}/><text x="535" y={r[i].y+r[i].h/2+3} fontSize="10" fill="#131B2B">{short(name)}</text></g>)}
+ {left.map((name,i)=><g key={name}><rect x="153" y={l[i].y} width="22" height={l[i].h} rx="3" fill={palette[i%4]}/><text x="145" y={l[i].y+l[i].h/2+3} textAnchor="end" fontSize="10" fill="#d5e0f3">{short(name)}</text></g>)}
+ {right.map((name,i)=><g key={name}><rect x="505" y={r[i].y} width="22" height={r[i].h} rx="3" fill={palette[i%4]}/><text x="535" y={r[i].y+r[i].h/2+3} fontSize="10" fill="#d5e0f3">{short(name)}</text></g>)}
  </svg><p className="qp-viz-note">Flow width reflects positive aggregated values. Links indicate category relationships, not proven chronological transitions.</p></div>;
 }
 function Lollipop({data}:{data:CustomPanelData}){
@@ -233,8 +233,8 @@ function Lollipop({data}:{data:CustomPanelData}){
  const min=Math.min(0,...points.map(p=>p.value)),max=Math.max(0,...points.map(p=>p.value));
  const x=(v:number)=>175+(v-min)/(max-min||1)*415;
  return <div className="qp-viz-chart"><svg viewBox={"0 0 650 "+(points.length*28+36)} role="img" aria-label="Lollipop category ranking">
- <line x1={x(0)} x2={x(0)} y1="10" y2={points.length*28+12} stroke="#CFEAE0" strokeWidth="2"/>
- {points.map((p,i)=><g key={i}><text x="164" y={25+i*28} textAnchor="end" fontSize="11" fill="#2F4A63">{short(p.label)}</text><line x1={x(0)} y1={21+i*28} x2={x(p.value)} y2={21+i*28} stroke="#5B91A3" strokeWidth="3"/><circle cx={x(p.value)} cy={21+i*28} r="6" fill="#131B2B"/><title>{p.label}: {number(p.value)}</title></g>)}
+ <line x1={x(0)} x2={x(0)} y1="10" y2={points.length*28+12} stroke="#405673" strokeWidth="2"/>
+ {points.map((p,i)=><g key={i}><text x="164" y={25+i*28} textAnchor="end" fontSize="11" fill="#7898ff">{short(p.label)}</text><line x1={x(0)} y1={21+i*28} x2={x(p.value)} y2={21+i*28} stroke="#55c9dc" strokeWidth="3"/><circle cx={x(p.value)} cy={21+i*28} r="6" fill="#d5e0f3"/><title>{p.label}: {number(p.value)}</title></g>)}
  </svg></div>;
 }
 function Funnel({data}:{data:CustomPanelData}){
@@ -254,14 +254,14 @@ function Waterfall({data}:{data:CustomPanelData}){
  const y=(value:number)=>310-(value-min)/(max-min||1)*260;
  const step=550/Math.max(1,bars.length);
  return <div className="qp-viz-chart"><svg viewBox="0 0 650 360" role="img" aria-label="Waterfall bridge of signed category contributions">
- <line x1="48" x2="610" y1={y(0)} y2={y(0)} stroke="#2F4A63" strokeWidth="1.2"/>
+ <line x1="48" x2="610" y1={y(0)} y2={y(0)} stroke="#7898ff" strokeWidth="1.2"/>
  {bars.map((b,i)=>{const top=Math.min(y(b.start),y(b.end)),height=Math.max(1,Math.abs(y(b.start)-y(b.end)));const x=55+i*step;
- return <g key={i}><rect x={x} y={top} width={Math.max(12,step-7)} height={height} rx="2" fill={b.value>=0?"#5B91A3":"#2F4A63"}/><text x={x+(step-7)/2} y="342" textAnchor="middle" fontSize="9" fill="#2F4A63">{short(b.label).slice(0,9)}</text><title>{b.label}: {number(b.value)}, cumulative {number(b.end)}</title></g>;})}
+ return <g key={i}><rect x={x} y={top} width={Math.max(12,step-7)} height={height} rx="2" fill={b.value>=0?"#5B91A3":"#2F4A63"}/><text x={x+(step-7)/2} y="342" textAnchor="middle" fontSize="9" fill="#7898ff">{short(b.label).slice(0,9)}</text><title>{b.label}: {number(b.value)}, cumulative {number(b.end)}</title></g>;})}
  </svg><p className="qp-viz-note">Cumulative total: {number(sum)}. Categories are arranged by the selected sort order.</p></div>;
 }
 function TreemapView({data}:{data:CustomPanelData}){
  const points=data.points.slice(0,20).map(p=>({name:p.label,size:p.value}));
- return <div className="qp-viz-chart" style={{height:300}}><ResponsiveContainer width="100%" height="100%"><Treemap data={points} dataKey="size" nameKey="name" aspectRatio={4/3} stroke="#fff" fill="#5B91A3"><Tooltip/></Treemap></ResponsiveContainer></div>;
+ return <div className="qp-viz-chart" style={{height:300}}><ResponsiveContainer width="100%" height="100%"><Treemap data={points} dataKey="size" nameKey="name" aspectRatio={4/3} stroke="#fff" fill="#55c9dc"><Tooltip/></Treemap></ResponsiveContainer></div>;
 }
 function Waffle({data}:{data:CustomPanelData}){
  const points=data.points.filter(p=>p.value>0).slice(0,5);
@@ -299,7 +299,7 @@ export default function SpecialVisual({spec,data}:{spec:CustomPanelSpec;data:Cus
  if(["scatter","bubble"].includes(spec.chart))return <BubbleScatter spec={spec} data={data}/>;
  if(spec.chart==="correlation")return <Correlation data={data}/>;
  if(spec.chart==="parallel")return <Parallel data={data}/>;
- if(spec.chart==="sparkline")return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={135}><LineChart data={data.points}><Tooltip/><Line type="monotone" dataKey="value" stroke="#2F4A63" strokeWidth={2.5} dot={false}/></LineChart></ResponsiveContainer><p className="qp-viz-note">Tiny trend across {data.points.length} periods.</p></div>;
- if(spec.chart==="combo")return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={290}><ComposedChart data={data.points}><CartesianGrid stroke="#CFEAE0" strokeDasharray="3 3"/><XAxis dataKey="label" tick={{fontSize:10}}/><YAxis yAxisId="left" tick={{fontSize:10}}/><YAxis yAxisId="right" orientation="right" tick={{fontSize:10}}/><Tooltip/><Bar name={spec.metric||"Measure 1"} dataKey="value" yAxisId="left" fill="#5B91A3"/><Line name={spec.secondaryMetric||"Measure 2"} dataKey="secondValue" yAxisId="right" stroke="#131B2B" strokeWidth={2} dot={{r:2}}/></ComposedChart></ResponsiveContainer></div>;
+ if(spec.chart==="sparkline")return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={135}><LineChart data={data.points}><Tooltip/><Line type="monotone" dataKey="value" stroke="#7898ff" strokeWidth={2.5} dot={false}/></LineChart></ResponsiveContainer><p className="qp-viz-note">Tiny trend across {data.points.length} periods.</p></div>;
+ if(spec.chart==="combo")return <div className="qp-viz-chart"><ResponsiveContainer width="100%" height={290}><ComposedChart data={data.points}><CartesianGrid stroke="#405673" strokeDasharray="3 3"/><XAxis dataKey="label" tick={{fontSize:10}}/><YAxis yAxisId="left" tick={{fontSize:10}}/><YAxis yAxisId="right" orientation="right" tick={{fontSize:10}}/><Tooltip/><Bar name={spec.metric||"Measure 1"} dataKey="value" yAxisId="left" fill="#55c9dc"/><Line name={spec.secondaryMetric||"Measure 2"} dataKey="secondValue" yAxisId="right" stroke="#d5e0f3" strokeWidth={2} dot={{r:2}}/></ComposedChart></ResponsiveContainer></div>;
  return <p className="qp-viz-note">This visualization has no supported renderer.</p>;
 }

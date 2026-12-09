@@ -496,7 +496,7 @@ export default function HistoricalDashboardPanel({
                       <XAxis dataKey="date" tick={{ fontSize: 10.5, fill: "#546472" }} />
                       <YAxis tick={{ fontSize: 10.5, fill: "#546472" }} />
                       <Tooltip />
-                      <Area type="monotone" dataKey="value" stroke="#2F4A63" strokeWidth={2} fill="url(#qpHistFill)" />
+                      <Area type="monotone" dataKey="value" stroke="#7898ff" strokeWidth={2} fill="url(#qpHistFill)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -545,7 +545,7 @@ export default function HistoricalDashboardPanel({
                         <XAxis type="number" tick={{ fontSize: 10.5, fill: "#546472" }} />
                         <YAxis dataKey="label" type="category" width={115} tick={{ fontSize: 10.5, fill: "#2F4A63" }} />
                         <Tooltip />
-                        <Bar dataKey="value" fill="#5B91A3" radius={[0, 4, 4, 0]} />
+                        <Bar dataKey="value" fill="#55c9dc" radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

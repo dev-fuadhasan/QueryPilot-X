@@ -221,7 +221,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
         <div>
           <div className="section-eyebrow" style={{ marginBottom: "4px" }}>PROFILE & SETTINGS</div>
-          <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 700, color: "#0f172a" }}>
+          <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 700, color: "#e8edf7" }}>
             Profile & Email Alerts
           </h1>
         </div>
@@ -245,9 +245,9 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
             alignItems: "center",
             justifyContent: "space-between",
             gap: "10px",
-            background: statusNotice.type === "success" ? "#f0fdf4" : "#fef2f2",
-            border: `1px solid ${statusNotice.type === "success" ? "#bbf7d0" : "#fecaca"}`,
-            color: statusNotice.type === "success" ? "#166534" : "#991b1b",
+            background: statusNotice.type === "success" ? "#192333" : "#192333",
+            border: `1px solid ${statusNotice.type === "success" ? "#28564a" : "#673847"}`,
+            color: statusNotice.type === "success" ? "#5ee0ad" : "#fda4af",
             padding: "12px 16px",
             borderRadius: "10px",
             marginBottom: "18px",
@@ -272,8 +272,8 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
       {/* SIMPLE ACCOUNT CARD */}
       <div
         style={{
-          background: "#ffffff",
-          border: "1px solid #eaedf0",
+          background: "#141c2a",
+          border: "1px solid #293447",
           borderRadius: "12px",
           padding: "20px",
           marginBottom: "18px",
@@ -286,8 +286,8 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
                 width: "40px",
                 height: "40px",
                 borderRadius: "10px",
-                background: "#f1f5f9",
-                color: "#0f172a",
+                background: "#192333",
+                color: "#e8edf7",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -296,10 +296,10 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
               <User size={20} />
             </div>
             <div>
-              <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
+              <div style={{ fontSize: "15px", fontWeight: 700, color: "#e8edf7" }}>
                 {sessionData?.projectName || "Connected Workspace"}
               </div>
-              <div style={{ fontSize: "12px", color: "#64748b" }}>
+              <div style={{ fontSize: "12px", color: "#a5b1c4" }}>
                 {sessionData?.mode === "oauth" ? "Supabase OAuth" : "PostgreSQL Connection"}
                 {sessionData?.projectRef ? ` · ${sessionData.projectRef}` : ""}
               </div>
@@ -309,9 +309,9 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
           <span
             className="connection-status"
             style={{
-              background: "#f0fdf4",
-              borderColor: "#bbf7d0",
-              color: "#15803d",
+              background: "#192333",
+              borderColor: "#28564a",
+              color: "#5ee0ad",
               fontWeight: 600,
               fontSize: "12px",
             }}
@@ -325,19 +325,19 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
       {/* SIMPLE EMAIL ACTIVATION CARD */}
       <div
         style={{
-          background: "#ffffff",
-          border: "1px solid #eaedf0",
+          background: "#141c2a",
+          border: "1px solid #293447",
           borderRadius: "12px",
           padding: "24px",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
-          <Bell size={18} style={{ color: "#4338ca" }} />
+          <Bell size={18} style={{ color: "#a6b8ff" }} />
           <div>
-            <h2 style={{ fontSize: "16px", fontWeight: 700, margin: 0, color: "#111318" }}>
+            <h2 style={{ fontSize: "16px", fontWeight: 700, margin: 0, color: "#e8edf7" }}>
               Email Notification Activation
             </h2>
-            <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
+            <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#a5b1c4" }}>
               Set a client email to receive Fraud Detection alerts and Daily Analysis summaries.
             </p>
           </div>
@@ -346,14 +346,14 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
         <form onSubmit={handleSavePreferences} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           {/* EMAIL INPUT + TEST BUTTON */}
           <div>
-            <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#334155", marginBottom: "6px" }}>
+            <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#e8edf7", marginBottom: "6px" }}>
               Client Email Address
             </label>
             <div className="profile-email-row">
               <div style={{ position: "relative", flex: 1 }}>
                 <Mail
                   size={15}
-                  style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#94a3b8" }}
+                  style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#a5b1c4" }}
                 />
                 <input
                   type="email"
@@ -365,7 +365,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
                     width: "100%",
                     padding: "10px 12px 10px 36px",
                     borderRadius: "8px",
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid #293447",
                     fontSize: "13px",
                     outline: 0,
                     boxSizing: "border-box",
@@ -386,8 +386,8 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
           </div>
 
           {/* ALERT OPTIONS */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "14px", background: "#f8fafc", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "13px", fontWeight: 500, color: "#0f172a" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "14px", background: "#141c2a", borderRadius: "10px", border: "1px solid #293447" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "13px", fontWeight: 500, color: "#e8edf7" }}>
               <input
                 type="checkbox"
                 checked={fraudAlertsEnabled}
@@ -397,7 +397,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
               Fraud Detection & Live Change Log Alerts
             </label>
 
-            <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "13px", fontWeight: 500, color: "#111318" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "13px", fontWeight: 500, color: "#e8edf7" }}>
               <input
                 type="checkbox"
                 checked={dailyAnalysisEnabled}
@@ -410,7 +410,7 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
 
           {/* SENSITIVITY */}
           <div>
-            <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#334155", marginBottom: "6px" }}>
+            <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#e8edf7", marginBottom: "6px" }}>
               Fraud Alert Threshold
             </label>
             <select
@@ -420,10 +420,10 @@ export default function ProfileSettingsPanel({ onBack }: ProfileSettingsPanelPro
                 width: "100%",
                 padding: "9px 12px",
                 borderRadius: "8px",
-                border: "1px solid #cbd5e1",
+                border: "1px solid #293447",
                 fontSize: "13px",
-                background: "#ffffff",
-                color: "#0f172a",
+                background: "#141c2a",
+                color: "#e8edf7",
               }}
             >
               <option value="CRITICAL">Critical Only</option>
