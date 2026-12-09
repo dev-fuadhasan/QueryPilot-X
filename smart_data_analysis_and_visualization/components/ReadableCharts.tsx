@@ -44,7 +44,7 @@ export function CategoryTick({ x = 0, y = 0, payload, width = 168 }: CategoryTic
   return (
     <g transform={"translate(" + x + "," + y + ")"}>
       <title>{label}</title>
-      <text x={-9} y={-((lines.length - 1) * lineHeight) / 2} textAnchor="end" fontSize={10} fill="#52697A">
+      <text x={-9} y={-((lines.length - 1) * lineHeight) / 2} textAnchor="end" fontSize={10} fill="#a5b1c4">
         {lines.map((line, index) => <tspan x={-9} dy={index === 0 ? 0 : lineHeight} key={index}>{line}</tspan>)}
       </text>
     </g>
@@ -62,7 +62,7 @@ export function ChartCategoryLegend({ rows, onSelect }: {
   onSelect?: (label: string) => void;
 }) {
   const total = rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
-  const colors = ["#2F4A63", "#5B91A3", "#8AB7C2", "#96B9AE", "#CFEAE0", "#73859E", "#A9C8BA"];
+  const colors = ["#7898ff", "#55c9dc", "#a78bfa", "#5ee0ad", "#405673", "#f5b66e", "#e893ba"];
   return <div className="qp-category-legend">
     {rows.map((row, index) => {
       const content = <>

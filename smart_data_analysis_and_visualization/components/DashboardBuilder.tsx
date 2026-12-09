@@ -23,7 +23,7 @@ type Props = {
   lastUpdated: number | null;
   refreshVersion: number;
 };
-const colors = ["#2F4A63", "#5B91A3", "#8AB7C2", "#96B9AE", "#CFEAE0", "#73859E", "#A9C8BA"];
+const colors = ["#7898ff", "#55c9dc", "#a78bfa", "#5ee0ad", "#405673", "#f5b66e", "#e893ba"];
 const panelKinds: { value: DashboardPanelKind; label: string }[] = [
   { value: "kpi", label: "KPI overview" },
   { value: "trend", label: "Time-series chart" },
@@ -290,8 +290,8 @@ export default function DashboardBuilder({ bundle, projectRef, overview, drivers
       if (!trend.length) return <p className="qp-chart-empty">No usable date column or dated observations. Choose a dataset with a date field to enable trends.</p>;
       return <div className="qp-chart-wrap"><ResponsiveContainer width="100%" height={260}>
         {panel.chart === "area"
-          ? <AreaChart data={trend}><CartesianGrid stroke="#edf3f2" strokeDasharray="3 3"/><XAxis dataKey="period" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Area dataKey="value" name={label} fill="#CFEAE0" stroke="#2F4A63" strokeWidth={2.5}/></AreaChart>
-          : <LineChart data={trend}><CartesianGrid stroke="#edf3f2" strokeDasharray="3 3"/><XAxis dataKey="period" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Line dataKey="value" name={label} stroke="#2F4A63" strokeWidth={2.5} dot={{r:3}}/></LineChart>}
+          ? <AreaChart data={trend}><CartesianGrid stroke="#edf3f2" strokeDasharray="3 3"/><XAxis dataKey="period" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Area dataKey="value" name={label} fill="#405673" stroke="#7898ff" strokeWidth={2.5}/></AreaChart>
+          : <LineChart data={trend}><CartesianGrid stroke="#edf3f2" strokeDasharray="3 3"/><XAxis dataKey="period" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Line dataKey="value" name={label} stroke="#7898ff" strokeWidth={2.5} dot={{r:3}}/></LineChart>}
       </ResponsiveContainer></div>;
     }
     if (panel.kind === "drivers") {
@@ -303,7 +303,7 @@ export default function DashboardBuilder({ bundle, projectRef, overview, drivers
           <XAxis type="number" tick={{fontSize:10}}/>
           <YAxis type="category" dataKey="label" width={axisWidth} interval={0} tick={<CategoryTick width={axisWidth}/>} tickLine={false}/>
           <Tooltip/>
-          <Bar dataKey="value" name={label} fill="#5B91A3" radius={[0,5,5,0]}
+          <Bar dataKey="value" name={label} fill="#55c9dc" radius={[0,5,5,0]}
             onClick={(entry) => {
               const data = entry as { payload?: { label?: string } };
               if (data.payload?.label) onSelectGroup(data.payload.label);

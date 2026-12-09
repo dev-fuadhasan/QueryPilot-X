@@ -922,15 +922,15 @@ export default function FraudDetectionDashboard() {
             <div
               className="connection-status"
               style={{
-                background: "#eef2ff",
-                borderColor: "#c7d2fe",
-                color: "#3730a3",
+                background: "#192333",
+                borderColor: "#293447",
+                color: "#a6b8ff",
                 fontWeight: 600,
                 fontSize: "11px",
               }}
               title={`Automated alert dispatch configured for ${emailSettings.recipientEmail}`}
             >
-              <Mail size={12} style={{ color: "#4338ca" }} />
+              <Mail size={12} style={{ color: "#a6b8ff" }} />
               <span>Alerts: {emailSettings.recipientEmail}</span>
             </div>
           )}
@@ -940,14 +940,14 @@ export default function FraudDetectionDashboard() {
             className="connection-status"
             style={{
               cursor: "pointer",
-              background: isLiveActive ? "#f0fdf4" : "#fef2f2",
-              borderColor: isLiveActive ? "#bbf7d0" : "#fecaca",
+              background: isLiveActive ? "#192333" : "#192333",
+              borderColor: isLiveActive ? "#28564a" : "#673847",
             }}
             onClick={() => setIsLiveActive(!isLiveActive)}
             title="Click to toggle auto-monitoring"
           >
             <i style={{ background: isLiveActive ? "#22c55e" : "#ef4444" }} />
-            <span style={{ fontWeight: 600, color: isLiveActive ? "#15803d" : "#991b1b" }}>
+            <span style={{ fontWeight: 600, color: isLiveActive ? "#5ee0ad" : "#fda4af" }}>
               {isLiveActive ? "Live (5s)" : "Paused"}
             </span>
           </div>
@@ -979,7 +979,7 @@ export default function FraudDetectionDashboard() {
             onClick={() => setShowCloudArchives(true)}
             title="Browse reports archived in Supabase Storage"
           >
-            <Cloud size={14} style={{ color: "#2563eb" }} /> Cloud Archives
+            <Cloud size={14} style={{ color: "#a6b8ff" }} /> Cloud Archives
           </button>
 
           <div className="fd-digest-group">
@@ -990,7 +990,7 @@ export default function FraudDetectionDashboard() {
               disabled={sendingDigest}
               title="Send Daily Analysis & Fraud Digest to your configured client email"
             >
-              <Mail size={14} style={{ color: "#0ea5e9" }} />
+              <Mail size={14} style={{ color: "#a6b8ff" }} />
               {sendingDigest ? "Sending..." : "Send Digest"}
             </button>
 
@@ -999,9 +999,9 @@ export default function FraudDetectionDashboard() {
               className="secondary-button"
               onClick={toggleAutoDigest}
               style={{
-                background: autoDigestEnabled ? "#ecfdf5" : "#f8fafc",
-                borderColor: autoDigestEnabled ? "#86efac" : "#cbd5e1",
-                color: autoDigestEnabled ? "#15803d" : "#475569",
+                background: autoDigestEnabled ? "#192333" : "#141c2a",
+                borderColor: autoDigestEnabled ? "#28564a" : "#293447",
+                color: autoDigestEnabled ? "#5ee0ad" : "#e8edf7",
                 fontWeight: 600,
               }}
               title="When ON, Daily Digest emails are sent automatically without clicking Send Digest"
@@ -1023,10 +1023,10 @@ export default function FraudDetectionDashboard() {
             type="button"
             className="secondary-button"
             onClick={() => setShowSimulationStudio(true)}
-            style={{ color: "#e11d48", borderColor: "#fecdd3", background: "#fff1f2" }}
+            style={{ color: "#fda4af", borderColor: "#673847", background: "#192333" }}
             title="Launch Live Incident & Attack Simulation Studio for demonstration"
           >
-            <Flame size={14} style={{ color: "#e11d48" }} /> Simulate Incident
+            <Flame size={14} style={{ color: "#fda4af" }} /> Simulate Incident
           </button>
 
           <button
@@ -1052,9 +1052,9 @@ export default function FraudDetectionDashboard() {
             display: "flex",
             alignItems: "center",
             gap: "10px",
-            background: "#eff6ff",
-            border: "1px solid #bfdbfe",
-            color: "#1e40af",
+            background: "#192333",
+            border: "1px solid #293447",
+            color: "#a6b8ff",
             padding: "12px 18px",
             borderRadius: "10px",
             marginBottom: "20px",
@@ -1074,9 +1074,9 @@ export default function FraudDetectionDashboard() {
             display: "flex",
             alignItems: "center",
             gap: "10px",
-            background: "#f0fdf4",
-            border: "1px solid #bbf7d0",
-            color: "#166534",
+            background: "#192333",
+            border: "1px solid #28564a",
+            color: "#5ee0ad",
             padding: "12px 18px",
             borderRadius: "10px",
             marginBottom: "20px",
@@ -1105,18 +1105,18 @@ export default function FraudDetectionDashboard() {
           <Layers size={20} />
           <span>Total Changes Recorded</span>
           <strong>{notifications.length}</strong>
-          <small style={{ color: "#9aa1ac", fontSize: "10px" }}>
+          <small style={{ color: "#a5b1c4", fontSize: "10px" }}>
             Deduplicated real-time events
           </small>
         </div>
 
-        <div className="stat-card" style={{ borderColor: unreadCount > 0 ? "#f59e0b" : "#eaedf0" }}>
-          <Bell size={20} style={{ color: unreadCount > 0 ? "#d97706" : "#79828d" }} />
+        <div className="stat-card" style={{ borderColor: unreadCount > 0 ? "#f59e0b" : "#293447" }}>
+          <Bell size={20} style={{ color: unreadCount > 0 ? "#fda4af" : "#a5b1c4" }} />
           <span>Unread Notifications</span>
-          <strong style={{ color: unreadCount > 0 ? "#b45309" : "#25282d" }}>
+          <strong style={{ color: unreadCount > 0 ? "#fda4af" : "#e8edf7" }}>
             {unreadCount}
           </strong>
-          <div className="stat-connected" style={{ color: unreadCount > 0 ? "#b45309" : "#20895c" }}>
+          <div className="stat-connected" style={{ color: unreadCount > 0 ? "#fda4af" : "#5ee0ad" }}>
             {unreadCount > 0 ? "Requires review" : "All reviewed"}
           </div>
         </div>
@@ -1138,17 +1138,17 @@ export default function FraudDetectionDashboard() {
         <div className="fd-filter-controls">
           {/* DATASET SELECTOR */}
           <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
-            <Filter size={14} style={{ color: "#79828d" }} />
+            <Filter size={14} style={{ color: "#a5b1c4" }} />
             <select
               value={selectedTable}
               onChange={(e) => setSelectedTable(e.target.value)}
               style={{
-                border: "1px solid #e1e5e9",
+                border: "1px solid #293447",
                 borderRadius: "8px",
                 padding: "7px 10px",
                 fontSize: "12px",
-                background: "#fff",
-                color: "#25282d",
+                background: "#141c2a",
+                color: "#e8edf7",
               }}
             >
               <option value="ALL">All Datasets ({monitoredTables.length})</option>
@@ -1162,17 +1162,17 @@ export default function FraudDetectionDashboard() {
 
           {/* BUSINESS PROFILE SELECTOR */}
           <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
-            <Sparkles size={14} style={{ color: "#4338ca" }} />
+            <Sparkles size={14} style={{ color: "#a6b8ff" }} />
             <select
               value={selectedProfile}
               onChange={(e) => setSelectedProfile(e.target.value as BusinessProfileType)}
               style={{
-                border: "1px solid #c7d2fe",
+                border: "1px solid #293447",
                 borderRadius: "8px",
                 padding: "7px 10px",
                 fontSize: "12px",
-                background: "#eef2ff",
-                color: "#3730a3",
+                background: "#192333",
+                color: "#a6b8ff",
                 fontWeight: 600,
               }}
               title="Select industry profile to adjust domain-specific detection heuristics"
@@ -1187,17 +1187,17 @@ export default function FraudDetectionDashboard() {
 
           {/* SENSITIVITY SELECTOR */}
           <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
-            <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>Tuning:</span>
+            <span style={{ fontSize: "11px", color: "#a5b1c4", fontWeight: 600 }}>Tuning:</span>
             <select
               value={detectionSensitivity}
               onChange={(e) => setDetectionSensitivity(e.target.value as "low" | "medium" | "high")}
               style={{
-                border: "1px solid #e1e5e9",
+                border: "1px solid #293447",
                 borderRadius: "8px",
                 padding: "7px 10px",
                 fontSize: "12px",
-                background: "#fff",
-                color: "#25282d",
+                background: "#141c2a",
+                color: "#e8edf7",
               }}
               title="Adjust anomaly detection threshold"
             >
@@ -1209,17 +1209,17 @@ export default function FraudDetectionDashboard() {
 
           {/* SEVERITY SELECTOR */}
           <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
-            <ShieldCheck size={14} style={{ color: "#79828d" }} />
+            <ShieldCheck size={14} style={{ color: "#a5b1c4" }} />
             <select
               value={selectedSeverity}
               onChange={(e) => setSelectedSeverity(e.target.value)}
               style={{
-                border: "1px solid #e1e5e9",
+                border: "1px solid #293447",
                 borderRadius: "8px",
                 padding: "7px 10px",
                 fontSize: "12px",
-                background: "#fff",
-                color: "#25282d",
+                background: "#141c2a",
+                color: "#e8edf7",
               }}
             >
               <option value="ALL">All Severities</option>
@@ -1259,7 +1259,7 @@ export default function FraudDetectionDashboard() {
             <button
               type="button"
               className="small-button"
-              style={{ color: "#dc2626" }}
+              style={{ color: "#fda4af" }}
               onClick={clearHistory}
             >
               Clear log
@@ -1272,30 +1272,30 @@ export default function FraudDetectionDashboard() {
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 4px 6px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Clock size={16} style={{ color: "#79828d" }} />
-            <h2 style={{ fontSize: "14px", fontWeight: 700, margin: 0, color: "#191b20" }}>
+            <Clock size={16} style={{ color: "#a5b1c4" }} />
+            <h2 style={{ fontSize: "14px", fontWeight: 700, margin: 0, color: "#e8edf7" }}>
               Change & Modification Log
             </h2>
-            <span style={{ fontSize: "11px", color: "#64748b", background: "#f1f5f9", padding: "2px 8px", borderRadius: "10px", fontWeight: 600 }}>
+            <span style={{ fontSize: "11px", color: "#a5b1c4", background: "#192333", padding: "2px 8px", borderRadius: "10px", fontWeight: 600 }}>
               {filteredNotifications.length} event{filteredNotifications.length === 1 ? "" : "s"}
             </span>
           </div>
         </div>
 
         {loading && notifications.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "50px 20px", background: "#fff", border: "1px solid #eaedf0", borderRadius: "12px", color: "#8b9099" }}>
+          <div style={{ textAlign: "center", padding: "50px 20px", background: "#141c2a", border: "1px solid #293447", borderRadius: "12px", color: "#a5b1c4" }}>
             <RefreshCw size={24} className="spinning" style={{ margin: "0 auto 12px", display: "block" }} />
             <p style={{ margin: 0, fontSize: "13px" }}>Connecting to live database and reading snapshot baseline...</p>
           </div>
         ) : filteredNotifications.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "60px 20px", background: "#fff", border: "1px solid #eaedf0", borderRadius: "13px" }}>
-            <div className="connected-icon" style={{ margin: "0 auto 14px", width: "52px", height: "52px", color: "#239b6b" }}>
+          <div style={{ textAlign: "center", padding: "60px 20px", background: "#141c2a", border: "1px solid #293447", borderRadius: "13px" }}>
+            <div className="connected-icon" style={{ margin: "0 auto 14px", width: "52px", height: "52px", color: "#5ee0ad" }}>
               <ShieldCheck size={28} />
             </div>
-            <h3 style={{ margin: "0 0 6px", fontSize: "15px", color: "#191b20", fontWeight: 700 }}>
+            <h3 style={{ margin: "0 0 6px", fontSize: "15px", color: "#e8edf7", fontWeight: 700 }}>
               No Data Changes Detected
             </h3>
-            <p style={{ margin: "0 auto", maxWidth: "460px", color: "#8b9099", fontSize: "12px", lineHeight: 1.6 }}>
+            <p style={{ margin: "0 auto", maxWidth: "460px", color: "#a5b1c4", fontSize: "12px", lineHeight: 1.6 }}>
               Live auto-monitoring is active. Any row modification, column change, or insert in your database will be captured here in real-time with deduplicated accuracy.
             </p>
           </div>
@@ -1307,8 +1307,8 @@ export default function FraudDetectionDashboard() {
                 className="fd-incident-card"
                 onClick={() => !item.isRead && markAsRead(item.id)}
                 style={{
-                  background: "#fff",
-                  border: "1px solid #e4e4e7",
+                  background: "#141c2a",
+                  border: "1px solid #293447",
                   borderLeft: item.isRead ? "1px solid #e4e4e7" : "4px solid #4338ca",
                   borderRadius: "11px",
                   padding: "16px 20px",
@@ -1328,8 +1328,8 @@ export default function FraudDetectionDashboard() {
                         alignItems: "center",
                         gap: "5px",
                         fontSize: "11px",
-                        color: "#475569",
-                        background: "#f1f5f9",
+                        color: "#e8edf7",
+                        background: "#192333",
                         padding: "3px 8px",
                         borderRadius: "6px",
                         fontWeight: 600,
@@ -1345,8 +1345,8 @@ export default function FraudDetectionDashboard() {
                         alignItems: "center",
                         gap: "4px",
                         fontSize: "11px",
-                        color: "#1e40af",
-                        background: "#eff6ff",
+                        color: "#a6b8ff",
+                        background: "#192333",
                         padding: "3px 8px",
                         borderRadius: "6px",
                         fontWeight: 700,
@@ -1356,8 +1356,8 @@ export default function FraudDetectionDashboard() {
                       {item.tableName}
                     </span>
 
-                    <span style={{ fontSize: "11px", color: "#64748b" }}>
-                      Record: <strong style={{ color: "#0f172a" }}>#{item.recordId}</strong>
+                    <span style={{ fontSize: "11px", color: "#a5b1c4" }}>
+                      Record: <strong style={{ color: "#e8edf7" }}>#{item.recordId}</strong>
                     </span>
 
                     <span
@@ -1366,8 +1366,8 @@ export default function FraudDetectionDashboard() {
                         fontWeight: 700,
                         padding: "2px 6px",
                         borderRadius: "4px",
-                        background: item.changeType === "INSERT" ? "#ecfdf5" : item.changeType === "DELETE" ? "#fef2f2" : "#f0f9ff",
-                        color: item.changeType === "INSERT" ? "#047857" : item.changeType === "DELETE" ? "#b91c1c" : "#0369a1",
+                        background: item.changeType === "INSERT" ? "#192333" : item.changeType === "DELETE" ? "#192333" : "#192333",
+                        color: item.changeType === "INSERT" ? "#5ee0ad" : item.changeType === "DELETE" ? "#fda4af" : "#a6b8ff",
                       }}
                     >
                       {item.changeType}
@@ -1417,18 +1417,18 @@ export default function FraudDetectionDashboard() {
                         padding: "3px 8px",
                         fontSize: "11px",
                         fontWeight: 600,
-                        background: "#f8fafc",
-                        border: "1px solid #cbd5e1",
+                        background: "#141c2a",
+                        border: "1px solid #293447",
                         borderRadius: "6px",
                         cursor: "pointer",
                         display: "inline-flex",
                         alignItems: "center",
                         gap: "4px",
-                        color: "#334155",
+                        color: "#e8edf7",
                       }}
                       title="Open forensic analysis"
                     >
-                      <ShieldAlert size={12} style={{ color: "#dc2626" }} /> Forensic
+                      <ShieldAlert size={12} style={{ color: "#fda4af" }} /> Forensic
                     </button>
 
                     {!item.isRead && (
@@ -1439,8 +1439,8 @@ export default function FraudDetectionDashboard() {
                           gap: "3px",
                           fontSize: "10px",
                           fontWeight: 800,
-                          color: "#1d4ed8",
-                          background: "#dbeafe",
+                          color: "#a6b8ff",
+                          background: "#202d4c",
                           padding: "2px 7px",
                           borderRadius: "10px",
                         }}
@@ -1459,7 +1459,7 @@ export default function FraudDetectionDashboard() {
                         style={{
                           background: "transparent",
                           border: 0,
-                          color: "#94a3b8",
+                          color: "#a5b1c4",
                           cursor: "pointer",
                           padding: "2px",
                           display: "flex",
@@ -1480,32 +1480,32 @@ export default function FraudDetectionDashboard() {
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: "16px",
-                    background: "#f8fafc",
-                    border: "1px solid #f1f5f9",
+                    background: "#141c2a",
+                    border: "1px solid #293447",
                     borderRadius: "9px",
                     padding: "12px 16px",
                     flexWrap: "wrap",
                   }}
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                    <span style={{ fontSize: "10px", color: "#64748b", textTransform: "uppercase", fontWeight: 700 }}>
+                    <span style={{ fontSize: "10px", color: "#a5b1c4", textTransform: "uppercase", fontWeight: 700 }}>
                       Field Modified
                     </span>
-                    <strong style={{ fontSize: "13px", color: "#0f172a" }}>
+                    <strong style={{ fontSize: "13px", color: "#e8edf7" }}>
                       {item.columnName}
                     </strong>
                   </div>
 
                   <div style={{ display: "flex", alignItems: "center", gap: "14px", flex: 1, justifyContent: "flex-end", flexWrap: "wrap" }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: "2px", maxWidth: "240px" }}>
-                      <span style={{ fontSize: "10px", color: "#94a3b8", fontWeight: 700 }}>
+                      <span style={{ fontSize: "10px", color: "#a5b1c4", fontWeight: 700 }}>
                         PREVIOUS VALUE
                       </span>
                       <span
                         style={{
                           fontFamily: "ui-monospace, monospace",
                           fontSize: "12px",
-                          color: "#dc2626",
+                          color: "#fda4af",
                           textDecoration: "line-through",
                           wordBreak: "break-all",
                         }}
@@ -1514,17 +1514,17 @@ export default function FraudDetectionDashboard() {
                       </span>
                     </div>
 
-                    <ArrowRight size={16} style={{ color: "#94a3b8", flexShrink: 0 }} />
+                    <ArrowRight size={16} style={{ color: "#a5b1c4", flexShrink: 0 }} />
 
                     <div style={{ display: "flex", flexDirection: "column", gap: "2px", maxWidth: "240px" }}>
-                      <span style={{ fontSize: "10px", color: "#94a3b8", fontWeight: 700 }}>
+                      <span style={{ fontSize: "10px", color: "#a5b1c4", fontWeight: 700 }}>
                         UPDATED VALUE
                       </span>
                       <span
                         style={{
                           fontFamily: "ui-monospace, monospace",
                           fontSize: "12px",
-                          color: "#059669",
+                          color: "#5ee0ad",
                           fontWeight: 700,
                           wordBreak: "break-all",
                         }}
@@ -1536,10 +1536,10 @@ export default function FraudDetectionDashboard() {
                 </div>
 
                 {/* FOOTER */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", color: "#64748b" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", color: "#a5b1c4" }}>
                   <span>{item.reason || `Field "${item.columnName}" was modified.`}</span>
                   <span>
-                    Source: <strong style={{ color: "#334155" }}>{item.changedBy || "Database Editor"}</strong>
+                    Source: <strong style={{ color: "#e8edf7" }}>{item.changedBy || "Database Editor"}</strong>
                   </span>
                 </div>
               </article>

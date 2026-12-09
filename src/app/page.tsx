@@ -141,19 +141,19 @@ export default function Home() {
   }
 
   return (
-    <div className={"app" + (screen === "home" || screen === "setup" ? " auth-app" : "")}>
+    <div className={"app" + (screen === "home" ? " auth-app qp-public-home" : screen === "setup" ? " auth-app" : "")}>
       {(screen === "home" || screen === "setup") && (
         <header className="front-nav">
           <div className="front-nav-inner">
-            <a href="#top" className="front-brand" onClick={(e) => { e.preventDefault(); setScreen("home"); }}>
+            <a href="#top" className="front-brand" onClick={(e) => { e.preventDefault(); setScreen("home"); window.scrollTo({ top: 0, behavior: "auto" }); }}>
               <img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={34} height={34}/>
               <span>Query<strong>Pilot</strong></span>
             </a>
-            <nav className="front-nav-links" aria-label="Primary">
+            {screen === "home" && <nav className="front-nav-links" aria-label="Primary">
               <a href="#features">Platform</a>
               <a href="#ask-ai">Ask AI</a>
               <a href="#workflow">Workflow</a>
-            </nav>
+            </nav>}
             <div className="front-nav-actions">
               <button type="button" className="front-nav-cta" onClick={beginSetup}>
                 {screen === "setup" ? "Supabase Setup" : "Connect Workspace"} <ArrowRight size={14}/>
@@ -166,12 +166,12 @@ export default function Home() {
       {!session && <div className="loading-screen"><img className="loading-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={54} height={54}/><p>Loading QueryPilot...</p></div>}
 
       {session && (screen === "home" || screen === "setup") && (
-        <main id="top" className="welcome login-landing" aria-label="QueryPilot sign in">
+        <main id="top" className={"welcome login-landing" + (screen === "home" ? " qp-public-hero" : "")} aria-label={screen === "home" ? "QueryPilot introduction" : "QueryPilot sign in"}>
           <section className="login-media" aria-label="QueryPilot introduction">
             <div className="login-video-wrap">
               <div className="login-video-chrome" aria-hidden="true">
                 <div className="login-chrome-dots"><span /><span /><span /></div>
-                <span className="login-chrome-pill">LIVE INTELLIGENCE ENGINE</span>
+                <span className="login-chrome-pill">PRODUCT INTRODUCTION</span>
               </div>
               <video
                 className="login-video"
@@ -181,27 +181,28 @@ export default function Home() {
                 muted
                 playsInline
                 preload="metadata"
-                disablePictureInPicture
-                aria-label="QueryPilot motion graphic"
+                controls
+                aria-label="QueryPilot product introduction video"
               />
             </div>
-            <div className="login-media-caption"><span className="login-media-dot" /> Real-time SQL analytics, daily intelligence &amp; fraud audit</div>
+            <div className="login-media-caption"><span className="login-media-dot" /> QueryPilot in motion · Analytics, reporting &amp; fraud monitoring</div>
           </section>
 
           <section className="login-content" aria-live="polite">
             {screen === "home" ? (
               <div className="login-copy">
-                <div className="login-kicker"><span className="login-kicker-line" /> THE INTELLIGENT DATA WORKSPACE</div>
-                <h1>Make data<br/><span>make sense.</span></h1>
-                <p>From raw numbers to confident decisions. Analyze your data, stay ahead of daily changes, and monitor what matters — all in one place.</p>
+                <div className="login-kicker"><span className="login-kicker-line" /> AI-POWERED BUSINESS INTELLIGENCE</div>
+                <h1>Know your data.<br/><span>See what matters.</span></h1>
+                <p>Bring your database, intelligent analytics, recurring reports and fraud monitoring into one connected workspace. Go from questions to evidence — without switching tools.</p>
                 <div className="login-features">
                   <span><BarChart3 size={16}/> Smart analytics</span>
                   <span><Bell size={16}/> Daily insights</span>
                   <span><ShieldCheck size={16}/> Secure monitoring</span>
                 </div>
-                <button type="button" className="primary login-cta" onClick={beginSetup}>
-                  Get started <ArrowRight size={19}/>
-                </button>
+                <div className="qp-hero-actions">
+                  <button type="button" className="primary login-cta" onClick={beginSetup}>Connect your workspace <ArrowRight size={18}/></button>
+                  <a className="qp-hero-explore" href="#features">Explore platform <ArrowRight size={15}/></a>
+                </div>
                 <div className="login-footnote"><LockKeyhole size={14}/> Secure access, powered by Supabase</div>
               </div>
             ) : (

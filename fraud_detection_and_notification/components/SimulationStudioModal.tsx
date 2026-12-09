@@ -159,14 +159,14 @@ export default function SimulationStudioModal({
     >
       <div
         style={{
-          background: "#ffffff",
+          background: "#141c2a",
           borderRadius: "14px",
           width: "100%",
           maxWidth: "700px",
           maxHeight: "88vh",
           overflowY: "auto",
           boxShadow: "0 25px 30px -5px rgba(0, 0, 0, 0.15)",
-          border: "1px solid #e2e8f0",
+          border: "1px solid #293447",
           display: "flex",
           flexDirection: "column"
         }}
@@ -180,7 +180,7 @@ export default function SimulationStudioModal({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            background: "#fff1f2"
+            background: "#192333"
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -189,21 +189,21 @@ export default function SimulationStudioModal({
                 width: "36px",
                 height: "36px",
                 borderRadius: "10px",
-                background: "#fecdd3",
-                color: "#e11d48",
+                background: "#34202e",
+                color: "#fda4af",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                border: "1px solid #fda4af"
+                border: "1px solid #673847"
               }}
             >
               <Flame size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#881337" }}>
+              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#fda4af" }}>
                 Live Incident Simulation Studio
               </h3>
-              <p style={{ margin: 0, fontSize: "12px", color: "#9f1239" }}>
+              <p style={{ margin: 0, fontSize: "12px", color: "#fda4af" }}>
                 Test and demonstrate real-time anomaly detection, risk scoring, and forensic telemetry
               </p>
             </div>
@@ -213,7 +213,7 @@ export default function SimulationStudioModal({
             style={{
               background: "transparent",
               border: 0,
-              color: "#9f1239",
+              color: "#fda4af",
               cursor: "pointer",
               padding: "4px"
             }}
@@ -226,12 +226,12 @@ export default function SimulationStudioModal({
         <div style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "14px" }}>
           <div
             style={{
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
+              background: "#141c2a",
+              border: "1px solid #293447",
               borderRadius: "10px",
               padding: "12px 16px",
               fontSize: "12px",
-              color: "#475569",
+              color: "#e8edf7",
               display: "flex",
               alignItems: "center",
               gap: "8px"
@@ -252,8 +252,8 @@ export default function SimulationStudioModal({
                 <div
                   key={scenario.id}
                   style={{
-                    background: "#ffffff",
-                    border: "1px solid #e2e8f0",
+                    background: "#141c2a",
+                    border: "1px solid #293447",
                     borderRadius: "10px",
                     padding: "16px",
                     display: "flex",
@@ -269,8 +269,8 @@ export default function SimulationStudioModal({
                         width: "36px",
                         height: "36px",
                         borderRadius: "8px",
-                        background: scenario.severity === "CRITICAL" ? "#fee2e2" : "#fef3c7",
-                        color: scenario.severity === "CRITICAL" ? "#dc2626" : "#d97706",
+                        background: scenario.severity === "CRITICAL" ? "#202d4c" : "#34291c",
+                        color: scenario.severity === "CRITICAL" ? "#fda4af" : "#fda4af",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -282,7 +282,7 @@ export default function SimulationStudioModal({
 
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "4px" }}>
-                        <span style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>
+                        <span style={{ fontSize: "13px", fontWeight: 700, color: "#e8edf7" }}>
                           {scenario.title}
                         </span>
                         <span
@@ -291,18 +291,18 @@ export default function SimulationStudioModal({
                             fontWeight: 800,
                             padding: "2px 6px",
                             borderRadius: "4px",
-                            background: scenario.severity === "CRITICAL" ? "#fef2f2" : "#fffbeb",
-                            color: scenario.severity === "CRITICAL" ? "#dc2626" : "#b45309",
-                            border: `1px solid ${scenario.severity === "CRITICAL" ? "#fecaca" : "#fde68a"}`
+                            background: scenario.severity === "CRITICAL" ? "#192333" : "#202d4c",
+                            color: scenario.severity === "CRITICAL" ? "#fda4af" : "#fda4af",
+                            border: `1px solid ${scenario.severity === "CRITICAL" ? "#673847" : "#624b32"}`
                           }}
                         >
                           {scenario.severity}
                         </span>
                       </div>
-                      <p style={{ margin: "0 0 6px", fontSize: "11px", color: "#64748b" }}>
+                      <p style={{ margin: "0 0 6px", fontSize: "11px", color: "#a5b1c4" }}>
                         {scenario.description}
                       </p>
-                      <div style={{ fontSize: "10px", fontFamily: "monospace", color: "#475569", background: "#f1f5f9", padding: "3px 8px", borderRadius: "4px", display: "inline-block" }}>
+                      <div style={{ fontSize: "10px", fontFamily: "monospace", color: "#e8edf7", background: "#192333", padding: "3px 8px", borderRadius: "4px", display: "inline-block" }}>
                         {scenario.tableName}.{scenario.columnName}: {String(scenario.oldValue)} → {String(scenario.newValue)}
                       </div>
                     </div>
@@ -340,7 +340,7 @@ export default function SimulationStudioModal({
           style={{
             padding: "14px 24px",
             borderTop: "1px solid #e2e8f0",
-            background: "#f8fafc",
+            background: "#141c2a",
             display: "flex",
             justifyContent: "flex-end"
           }}
@@ -348,13 +348,13 @@ export default function SimulationStudioModal({
           <button
             onClick={onClose}
             style={{
-              background: "#ffffff",
-              border: "1px solid #cbd5e1",
+              background: "#141c2a",
+              border: "1px solid #293447",
               borderRadius: "8px",
               padding: "8px 16px",
               fontSize: "12px",
               fontWeight: 600,
-              color: "#334155",
+              color: "#e8edf7",
               cursor: "pointer"
             }}
           >

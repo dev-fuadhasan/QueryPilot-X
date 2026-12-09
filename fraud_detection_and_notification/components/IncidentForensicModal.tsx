@@ -120,14 +120,14 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
     >
       <div
         style={{
-          background: "#ffffff",
+          background: "#141c2a",
           borderRadius: "14px",
           width: "100%",
           maxWidth: "680px",
           maxHeight: "90vh",
           overflowY: "auto",
           boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
-          border: "1px solid #e2e8f0",
+          border: "1px solid #293447",
           display: "flex",
           flexDirection: "column"
         }}
@@ -141,7 +141,7 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            background: "#f8fafc"
+            background: "#141c2a"
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -161,10 +161,10 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
               <SeverityIcon size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>
+              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#e8edf7" }}>
                 Incident Forensic Investigation
               </h3>
-              <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
+              <p style={{ margin: 0, fontSize: "12px", color: "#a5b1c4" }}>
                 Deep-dive anomaly risk evaluation and root cause telemetry
               </p>
             </div>
@@ -174,7 +174,7 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
             style={{
               background: "transparent",
               border: 0,
-              color: "#94a3b8",
+              color: "#a5b1c4",
               cursor: "pointer",
               padding: "4px",
               borderRadius: "6px"
@@ -225,7 +225,7 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
                 width: "100%",
                 height: "8px",
                 borderRadius: "4px",
-                background: "#e2e8f0",
+                background: "#192333",
                 overflow: "hidden"
               }}
             >
@@ -251,11 +251,11 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
 
           {/* TRIGGERED RISK FACTORS */}
           <div>
-            <h4 style={{ margin: "0 0 10px", fontSize: "13px", fontWeight: 700, color: "#1e293b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <h4 style={{ margin: "0 0 10px", fontSize: "13px", fontWeight: 700, color: "#e8edf7", textTransform: "uppercase", letterSpacing: "0.05em" }}>
               Triggered Risk Factors ({assessment.factors.length})
             </h4>
             {assessment.factors.length === 0 ? (
-              <p style={{ fontSize: "12px", color: "#64748b", margin: 0, padding: "10px 14px", background: "#f8fafc", borderRadius: "8px" }}>
+              <p style={{ fontSize: "12px", color: "#a5b1c4", margin: 0, padding: "10px 14px", background: "#141c2a", borderRadius: "8px" }}>
                 No anomalous or hazardous conditions detected for this change.
               </p>
             ) : (
@@ -264,8 +264,8 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
                   <div
                     key={idx}
                     style={{
-                      background: "#ffffff",
-                      border: "1px solid #e2e8f0",
+                      background: "#141c2a",
+                      border: "1px solid #293447",
                       borderRadius: "8px",
                       padding: "10px 14px",
                       display: "flex",
@@ -275,10 +275,10 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
                     }}
                   >
                     <div>
-                      <strong style={{ fontSize: "12px", color: "#0f172a", display: "block" }}>
+                      <strong style={{ fontSize: "12px", color: "#e8edf7", display: "block" }}>
                         {f.factor}
                       </strong>
-                      <span style={{ fontSize: "11px", color: "#64748b" }}>
+                      <span style={{ fontSize: "11px", color: "#a5b1c4" }}>
                         {f.description}
                       </span>
                     </div>
@@ -288,8 +288,8 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
                         fontWeight: 700,
                         padding: "2px 8px",
                         borderRadius: "12px",
-                        background: "#fee2e2",
-                        color: "#991b1b",
+                        background: "#202d4c",
+                        color: "#fda4af",
                         whiteSpace: "nowrap"
                       }}
                     >
@@ -303,13 +303,13 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
 
           {/* RECORD DIFF PREVIEW */}
           <div>
-            <h4 style={{ margin: "0 0 10px", fontSize: "13px", fontWeight: 700, color: "#1e293b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <h4 style={{ margin: "0 0 10px", fontSize: "13px", fontWeight: 700, color: "#e8edf7", textTransform: "uppercase", letterSpacing: "0.05em" }}>
               Modified Payload
             </h4>
             <div
               style={{
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
+                background: "#141c2a",
+                border: "1px solid #293447",
                 borderRadius: "10px",
                 padding: "14px 18px",
                 display: "flex",
@@ -320,21 +320,21 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
               }}
             >
               <div>
-                <span style={{ fontSize: "10px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>Target Column</span>
-                <div style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>{incident.columnName}</div>
+                <span style={{ fontSize: "10px", color: "#a5b1c4", fontWeight: 700, textTransform: "uppercase" }}>Target Column</span>
+                <div style={{ fontSize: "13px", fontWeight: 700, color: "#e8edf7" }}>{incident.columnName}</div>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
                 <div>
-                  <span style={{ fontSize: "10px", color: "#94a3b8", fontWeight: 700 }}>OLD</span>
-                  <div style={{ fontFamily: "monospace", fontSize: "12px", color: "#dc2626", textDecoration: "line-through" }}>
+                  <span style={{ fontSize: "10px", color: "#a5b1c4", fontWeight: 700 }}>OLD</span>
+                  <div style={{ fontFamily: "monospace", fontSize: "12px", color: "#fda4af", textDecoration: "line-through" }}>
                     {String(incident.oldValue)}
                   </div>
                 </div>
-                <ArrowRight size={14} style={{ color: "#94a3b8" }} />
+                <ArrowRight size={14} style={{ color: "#a5b1c4" }} />
                 <div>
-                  <span style={{ fontSize: "10px", color: "#94a3b8", fontWeight: 700 }}>NEW</span>
-                  <div style={{ fontFamily: "monospace", fontSize: "12px", color: "#16a34a", fontWeight: 700 }}>
+                  <span style={{ fontSize: "10px", color: "#a5b1c4", fontWeight: 700 }}>NEW</span>
+                  <div style={{ fontFamily: "monospace", fontSize: "12px", color: "#5ee0ad", fontWeight: 700 }}>
                     {String(incident.newValue)}
                   </div>
                 </div>
@@ -348,11 +348,11 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: "10px",
-              background: "#f1f5f9",
+              background: "#192333",
               padding: "12px 16px",
               borderRadius: "8px",
               fontSize: "11px",
-              color: "#475569"
+              color: "#e8edf7"
             }}
           >
             <div>
@@ -372,8 +372,8 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
           {/* RELATIONAL BLAST RADIUS MATRIX */}
           <div
             style={{
-              background: "#ffffff",
-              border: "1px solid #e2e8f0",
+              background: "#141c2a",
+              border: "1px solid #293447",
               borderRadius: "10px",
               padding: "16px 20px",
             }}
@@ -381,7 +381,7 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Share2 size={15} color="#2563eb" />
-                <h4 style={{ margin: 0, fontSize: "12px", fontWeight: 700, color: "#0f172a", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                <h4 style={{ margin: 0, fontSize: "12px", fontWeight: 700, color: "#e8edf7", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                   Relational Blast Radius & Cascading Impact
                 </h4>
               </div>
@@ -391,21 +391,21 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
                   fontWeight: 800,
                   padding: "3px 8px",
                   borderRadius: "6px",
-                  background: blastRadius.impactScope === "SYSTEM_WIDE" ? "#fef2f2" : blastRadius.impactScope === "CROSS_TABLE" ? "#fff7ed" : "#f0fdf4",
-                  color: blastRadius.impactScope === "SYSTEM_WIDE" ? "#dc2626" : blastRadius.impactScope === "CROSS_TABLE" ? "#c2410c" : "#16a34a",
-                  border: `1px solid ${blastRadius.impactScope === "SYSTEM_WIDE" ? "#fecaca" : blastRadius.impactScope === "CROSS_TABLE" ? "#fed7aa" : "#bbf7d0"}`,
+                  background: blastRadius.impactScope === "SYSTEM_WIDE" ? "#192333" : blastRadius.impactScope === "CROSS_TABLE" ? "#192333" : "#192333",
+                  color: blastRadius.impactScope === "SYSTEM_WIDE" ? "#fda4af" : blastRadius.impactScope === "CROSS_TABLE" ? "#fda4af" : "#5ee0ad",
+                  border: `1px solid ${blastRadius.impactScope === "SYSTEM_WIDE" ? "#673847" : blastRadius.impactScope === "CROSS_TABLE" ? "#673847" : "#28564a"}`,
                 }}
               >
                 {blastRadius.impactScope === "SYSTEM_WIDE" ? "🌐 SYSTEM-WIDE IMPACT" : blastRadius.impactScope === "CROSS_TABLE" ? "⚡ CROSS-TABLE CASCADE" : "🔒 LOCAL RECORD ISOLATION"}
               </span>
             </div>
 
-            <p style={{ margin: "0 0 10px", fontSize: "12px", color: "#475569", lineHeight: 1.5 }}>
+            <p style={{ margin: "0 0 10px", fontSize: "12px", color: "#e8edf7", lineHeight: 1.5 }}>
               {blastRadius.isolationAdvice}
             </p>
 
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b" }}>
+              <span style={{ fontSize: "11px", fontWeight: 700, color: "#a5b1c4" }}>
                 Dependent Entities ({blastRadius.estimatedDownstreamCount}):
               </span>
               {blastRadius.cascadingEntities.map((ent, idx) => (
@@ -414,11 +414,11 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
                   style={{
                     fontSize: "11px",
                     fontFamily: "monospace",
-                    background: "#f1f5f9",
-                    color: "#334155",
+                    background: "#192333",
+                    color: "#e8edf7",
                     padding: "2px 8px",
                     borderRadius: "4px",
-                    border: "1px solid #e2e8f0",
+                    border: "1px solid #293447",
                   }}
                 >
                   {ent}
@@ -440,7 +440,7 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <RotateCcw size={15} color="#38bdf8" />
-                <strong style={{ fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.05em", color: "#38bdf8" }}>
+                <strong style={{ fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.05em", color: "#a6b8ff" }}>
                   1-Click Safe SQL Rollback Playbook
                 </strong>
               </div>
@@ -482,7 +482,7 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
             >
               {rollbackPlan.sql}
             </pre>
-            <span style={{ fontSize: "11px", color: "#94a3b8" }}>
+            <span style={{ fontSize: "11px", color: "#a5b1c4" }}>
               {rollbackPlan.summary}
             </span>
           </div>
@@ -493,7 +493,7 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
           style={{
             padding: "14px 24px",
             borderTop: "1px solid #e2e8f0",
-            background: "#f8fafc",
+            background: "#141c2a",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
@@ -508,13 +508,13 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "6px",
-                background: "#ffffff",
-                border: "1px solid #cbd5e1",
+                background: "#141c2a",
+                border: "1px solid #293447",
                 borderRadius: "8px",
                 padding: "8px 14px",
                 fontSize: "12px",
                 fontWeight: 600,
-                color: "#334155",
+                color: "#e8edf7",
                 cursor: "pointer"
               }}
             >
@@ -529,13 +529,13 @@ export default function IncidentForensicModal({ incident, onClose }: IncidentFor
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "6px",
-                background: emailSuccess ? "#ecfdf5" : "#eff6ff",
-                border: `1px solid ${emailSuccess ? "#a7f3d0" : "#bfdbfe"}`,
+                background: emailSuccess ? "#192333" : "#192333",
+                border: `1px solid ${emailSuccess ? "#28564a" : "#293447"}`,
                 borderRadius: "8px",
                 padding: "8px 14px",
                 fontSize: "12px",
                 fontWeight: 600,
-                color: emailSuccess ? "#065f46" : "#1d4ed8",
+                color: emailSuccess ? "#5ee0ad" : "#a6b8ff",
                 cursor: "pointer"
               }}
               title="Send instant security alert email to client email via Resend"

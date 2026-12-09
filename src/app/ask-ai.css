@@ -1,6 +1,6 @@
 /* QueryPilot Ask AI: scoped, responsive workspace polish */
 .qp-unified-shell.qp-chat-mode > .qp-studio-content > .analysis-canvas {
-  background: #F7F9FB;
+  background: #141c2a;
 }
 
 .qp-unified-shell .canvas-results.qp-chat-results {
@@ -11,7 +11,7 @@
   min-width: 0;
   min-height: 0;
   padding: 13px clamp(16px, 2.3vw, 30px) 20px;
-  background: #F7F9FB;
+  background: #141c2a;
 }
 
 .qp-chat-results > .qp-chat-results-heading {
@@ -36,7 +36,7 @@
 .qp-chat-results .qp-chat-heading-eyebrow {
   display: block;
   margin: 0 0 5px;
-  color: #5B91A3;
+  color: #a6b8ff;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -56,7 +56,7 @@
 .qp-chat-results .qp-chat-heading-row h2 {
   flex: 0 0 auto;
   margin: 0;
-  color: #131B2B;
+  color: #e8edf7;
   font-size: clamp(21px, 1.65vw, 24px);
   line-height: 1.24;
   font-weight: 750;
@@ -75,8 +75,8 @@
   gap: 7px;
   border: 1px solid rgba(91,145,163,.16);
   border-radius: 9px;
-  background: rgba(207,234,224,.45);
-  color: #2F4A63;
+  background: rgba(20,28,42,.45);
+  color: #e8edf7;
   font-size: 11px;
   font-weight: 650;
   line-height: 1.4;
@@ -85,7 +85,7 @@
 
 .qp-chat-results .qp-chat-source svg {
   flex: 0 0 14px;
-  color: #5B91A3;
+  color: #a6b8ff;
 }
 
 .qp-chat-results .qp-chat-source > span {
@@ -108,9 +108,9 @@
   margin: 0;
   padding: 23px 20px;
   gap: 0;
-  border: 1px solid #E1E8EE;
+  border: 1px solid #293447;
   border-radius: 20px;
-  background: #fff;
+  background: #141c2a;
   box-shadow: 0 3px 14px rgba(19,27,43,.025);
 }
 
@@ -131,13 +131,13 @@
   margin: 0 0 18px;
   border: 1px solid rgba(91,145,163,.16);
   border-radius: 16px;
-  background: rgba(207,234,224,.56);
-  color: #5B91A3;
+  background: rgba(20,28,42,.56);
+  color: #a6b8ff;
 }
 
 .qp-chat-results .qp-chat-empty h3 {
   margin: 0 0 8px;
-  color: #131B2B;
+  color: #e8edf7;
   font-size: 20px;
   letter-spacing: -.4px;
   font-weight: 740;
@@ -147,7 +147,7 @@
 .qp-chat-results .qp-chat-empty p {
   max-width: 355px;
   margin: 0;
-  color: #2F4A63;
+  color: #e8edf7;
   font-size: 12px;
   line-height: 1.75;
 }
@@ -165,10 +165,10 @@
   align-items: center;
   min-height: 26px;
   padding: 5px 9px;
-  border: 1px solid #E1E8EE;
+  border: 1px solid #293447;
   border-radius: 7px;
-  background: #F7F9FB;
-  color: #2F4A63;
+  background: #141c2a;
+  color: #e8edf7;
   font-size: 10px;
   font-weight: 600;
   line-height: 1.25;
@@ -186,7 +186,7 @@
 /* Chat composer: send button is physically inside the input boundary. */
 .qp-chat-mode .ai-chat.qp-chat-sidebar {
   min-width: 0;
-  background: #fff;
+  background: #141c2a;
 }
 
 .qp-chat-sidebar .ai-chat-history {
@@ -199,20 +199,20 @@
 .qp-chat-sidebar .chat-greeting {
   padding: 17px 16px 18px;
   margin: 0 0 16px;
-  border: 1px solid #E1E8EE;
+  border: 1px solid #293447;
   border-radius: 15px;
-  background: rgba(207,234,224,.22);
+  background: rgba(105,139,255,0.19);
 }
 
 .qp-chat-sidebar .chat-greeting h3 {
   margin: 12px 0 6px;
-  color: #131B2B;
+  color: #e8edf7;
   font-size: 14px;
 }
 
 .qp-chat-sidebar .chat-greeting p {
   margin: 0;
-  color: #2F4A63;
+  color: #e8edf7;
   font-size: 11px;
   line-height: 1.7;
 }
@@ -223,17 +223,17 @@
   min-width: 0;
   margin-top: auto;
   padding: 15px 16px 13px;
-  border-top: 1px solid #E1E8EE;
-  background: #fff;
+  border-top: 1px solid #293447;
+  background: #141c2a;
 }
 
 .qp-chat-sidebar .qp-chat-composer-box {
   position: relative;
   width: 100%;
   min-width: 0;
-  border: 1px solid #D7E2EA;
+  border: 1px solid #293447;
   border-radius: 16px;
-  background: #fff;
+  background: #141c2a;
   box-shadow: 0 2px 9px rgba(19,27,43,.025);
   transition: border-color .18s ease, box-shadow .18s ease;
 }
@@ -258,7 +258,7 @@
   outline: 0;
   resize: none;
   background: transparent;
-  color: #131B2B;
+  color: #e8edf7;
   font: inherit;
   font-size: 12px;
   line-height: 1.6;
@@ -266,7 +266,7 @@
 }
 
 .qp-chat-sidebar .qp-chat-composer-box textarea::placeholder {
-  color: #2F4A63;
+  color: #e8edf7;
   opacity: .64;
 }
 
@@ -278,7 +278,7 @@
   align-items: center;
   gap: 6px;
   max-width: calc(100% - 76px);
-  color: #5B91A3;
+  color: #a6b8ff;
   font-size: 10px;
   font-weight: 650;
   line-height: 1.3;
@@ -302,20 +302,20 @@
   padding: 0;
   border: 0;
   border-radius: 11px;
-  background: #2F4A63;
+  background: #405bc3;
   color: #fff;
   cursor: pointer;
   transition: background .18s ease, transform .18s ease;
 }
 
 .qp-chat-sidebar .qp-chat-send-button:hover:not(:disabled) {
-  background: #131B2B;
+  background: #111927;
   transform: translateY(-1px);
 }
 
 .qp-chat-sidebar .qp-chat-send-button:disabled {
-  background: #CFEAE0;
-  color: #2F4A63;
+  background: #16332f;
+  color: #e8edf7;
   opacity: 1;
   cursor: not-allowed;
 }
@@ -327,7 +327,7 @@
 
 .qp-chat-sidebar .qp-chat-composer-hint {
   margin: 9px 2px 0;
-  color: #2F4A63;
+  color: #e8edf7;
   opacity: .72;
   font-size: 10px;
   line-height: 1.45;
@@ -405,8 +405,8 @@
   margin: 0;
   padding: 17px clamp(20px, 2.3vw, 36px);
   gap: 16px;
-  background: #fff;
-  border-bottom: 1px solid #E1E8EE;
+  background: #141c2a;
+  border-bottom: 1px solid #293447;
   flex-wrap: nowrap;
 }
 
@@ -423,7 +423,7 @@
 
 .smart-workspace.qp-unified-shell > .canvas-top .canvas-heading h1 {
   margin: 0;
-  color: #131B2B;
+  color: #e8edf7;
   font-size: 18px;
   font-weight: 740;
   line-height: 1.25;
@@ -434,7 +434,7 @@
   overflow: hidden;
   max-width: 100%;
   margin: 0;
-  color: #5B91A3;
+  color: #a6b8ff;
   font-size: 11px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -466,7 +466,7 @@
 
 .smart-workspace.qp-unified-shell > .canvas-top .canvas-scope label {
   flex: 0 0 auto;
-  color: #2F4A63;
+  color: #e8edf7;
   font-size: 11px;
   white-space: nowrap;
 }
@@ -479,10 +479,10 @@
   max-width: 100%;
   height: 39px;
   padding: 0 10px;
-  border: 1px solid #D9E4EA;
+  border: 1px solid #293447;
   border-radius: 10px;
-  background: #fff;
-  color: #131B2B;
+  background: #141c2a;
+  color: #e8edf7;
   font-size: 11px;
   text-overflow: ellipsis;
 }
@@ -500,7 +500,7 @@
   padding: 4px;
   gap: 3px;
   border-radius: 12px;
-  background: #EDF2F6;
+  background: #192333;
 }
 
 .smart-workspace.qp-unified-shell > .canvas-top .canvas-tabs button {
@@ -513,7 +513,7 @@
   padding: 0 12px;
   border: 0;
   border-radius: 9px;
-  color: #2F4A63;
+  color: #e8edf7;
   background: transparent;
   font-size: 11px;
   font-weight: 650;
@@ -523,7 +523,7 @@
 
 .smart-workspace.qp-unified-shell > .canvas-top .canvas-tabs button.selected {
   color: #fff;
-  background: #2F4A63;
+  background: #405bc3;
 }
 
 .smart-workspace.qp-unified-shell > .canvas-top .canvas-tabs button svg {

@@ -1,33 +1,34 @@
 "use client";
 
-import { ArrowRight, BarChart3, Check, Database, FileText, LockKeyhole, ShieldCheck, BellRing, CalendarDays } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Database, FileText, LockKeyhole, ShieldCheck, BellRing, CalendarDays, Sparkles, Layers3, ChevronRight, Activity } from "lucide-react";
 
-type LandingPageProps = {
-  onStart: () => void;
-};
+type LandingPageProps = { onStart: () => void };
 
 const features = [
   {
-    index: "01",
-    title: "AI-powered business analysis",
-    detail: "Ask questions in plain language, explore approved datasets, inspect SQL-backed results and build customizable charts and dashboards.",
-    image: "/landing/smart-dashboard.svg",
-    alt: "Illustration of a customizable analytics dashboard"
+    index: "01", label: "INTELLIGENCE", title: "Turn complex data into clear answers.",
+    detail: "Explore your connected tables, ask questions in natural language, and build dashboards around the metrics that matter to your business.",
+    points: ["Natural-language questions and SQL-backed answers", "Custom dashboards and flexible visualizations", "Dataset exploration and exportable results"],
+    image: "/landing/smart-dashboard.svg", alt: "Illustration of the analytics workspace", Icon: BarChart3,
   },
   {
-    index: "02",
-    title: "Automated business reporting",
-    detail: "Daily and weekly reporting, scheduled KPI reviews, sales comparisons, saved report history, and shareable HTML or PDF summaries.",
-    image: "/landing/daily-reports.svg",
-    alt: "Illustration of a calendar and business performance report"
+    index: "02", label: "AUTOMATION", title: "Stay ahead of every reporting cycle.",
+    detail: "Move beyond manually checking spreadsheets. Schedule business reviews, compare performance across periods and keep a history of meaningful results.",
+    points: ["Daily and weekly scheduled reports", "KPI monitoring and period comparisons", "Shareable HTML and PDF summaries"],
+    image: "/landing/daily-reports.svg", alt: "Illustration of scheduled business reports", Icon: CalendarDays,
   },
   {
-    index: "03",
-    title: "Fraud monitoring & alerts",
-    detail: "Spot unusual transactions, record changes and suspicious activity, with database audit trails and email alerts for important events.",
-    image: "/landing/fraud-detection.svg",
-    alt: "Illustration of a security shield with monitored events"
-  }
+    index: "03", label: "RISK MONITORING", title: "Spot unusual activity sooner.",
+    detail: "Review suspicious transactions and database changes in a dedicated fraud workspace. Explore the evidence and receive important notifications.",
+    points: ["Database audit trails and incident review", "Unusual activity monitoring", "Email alerts and notification history"],
+    image: "/landing/fraud-detection.svg", alt: "Illustration of fraud and security monitoring", Icon: ShieldCheck,
+  },
+];
+
+const steps = [
+  { number: "01", Icon: Database, title: "Connect your data", detail: "Authorize your Supabase project and select the datasets you want to explore." },
+  { number: "02", Icon: Layers3, title: "Explore and understand", detail: "Ask questions, build dashboards, compare metrics and configure reporting schedules." },
+  { number: "03", Icon: BellRing, title: "Stay informed", detail: "Review reports and incidents, and receive configured notifications when important events occur." },
 ];
 
 export default function LandingPage({ onStart }: LandingPageProps) {
@@ -37,101 +38,90 @@ export default function LandingPage({ onStart }: LandingPageProps) {
   }
 
   return (
-    <div className="qp-site-landing">
-      <section id="features" className="qp-land-section qp-land-overview" aria-labelledby="qp-land-heading">
-        <div className="qp-land-heading-block">
-          <span className="qp-land-eyebrow"><span className="qp-land-eyebrow-line" /> BUILT FOR CLEARER DECISIONS</span>
-          <h2 id="qp-land-heading">One workspace.<br /><span>Every important perspective.</span></h2>
-          <p>Analyze business data, schedule performance reviews, monitor important changes, and bring meaningful notifications into one connected experience.</p>
+    <div className="qp-site-landing qp-public-landing">
+      <div className="qp-public-strip" aria-label="Platform capabilities">
+        <div className="qp-public-container qp-public-strip-inner">
+          <span className="qp-public-strip-label">ONE CONNECTED WORKSPACE</span>
+          <span><Sparkles size={17} /> AI analytics</span>
+          <span><CalendarDays size={17} /> Scheduled reporting</span>
+          <span><Activity size={17} /> Fraud monitoring</span>
+          <span><Database size={17} /> Supabase integration</span>
         </div>
+      </div>
 
-        <div className="qp-land-feature-grid">
-          {features.map((feature) => (
-            <article className="qp-land-feature-card" key={feature.index}>
-              <div className="qp-land-feature-art">
-                <img src={feature.image} alt={feature.alt} width={800} height={600} loading="lazy" decoding="async" />
+      <section id="features" className="qp-public-container qp-public-platform" aria-labelledby="qp-platform-heading">
+        <header className="qp-public-section-heading">
+          <div>
+            <span className="qp-public-eyebrow">01 / THE PLATFORM</span>
+            <h2 id="qp-platform-heading">Everything you need to<br className="qp-public-desktop-break"/> <span>understand your business.</span></h2>
+          </div>
+          <p>Three specialized modules, one familiar workspace. Explore, automate and monitor your data without losing context.</p>
+        </header>
+        <div className="qp-public-feature-list">
+          {features.map(({ index, label, title, detail, points, image, alt, Icon }, i) => (
+            <article className={"qp-public-feature" + (i % 2 === 1 ? " qp-public-feature-reversed" : "")} key={index}>
+              <div className="qp-public-feature-copy">
+                <div className="qp-public-feature-label"><Icon size={19} strokeWidth={1.7}/><span>{index} / {label}</span></div>
+                <h3>{title}</h3>
+                <p>{detail}</p>
+                <ul>{points.map(point => <li key={point}><Check size={15} strokeWidth={2}/>{point}</li>)}</ul>
               </div>
-              <div className="qp-land-feature-copy">
-                <span className="qp-land-feature-index">{feature.index} / CORE WORKSPACE</span>
-                <h3>{feature.title}</h3>
-                <p>{feature.detail}</p>
-              </div>
+              <figure className="qp-public-feature-visual">
+                <div className="qp-public-visual-top"><span><i/><i/><i/></span><small>PRODUCT ILLUSTRATION</small></div>
+                <img src={image} alt={alt} width={800} height={600} loading="lazy" decoding="async"/>
+              </figure>
             </article>
           ))}
         </div>
-        <div className="qp-land-capability-strip" aria-label="QueryPilot features">
-          <span><BarChart3 size={17} /> Natural-language insights</span>
-          <span><CalendarDays size={17} /> Daily &amp; weekly schedules</span>
-          <span><FileText size={17} /> HTML &amp; PDF reports</span>
-          <span><BellRing size={17} /> Email &amp; threshold alerts</span>
+      </section>
+
+      <section id="ask-ai" className="qp-public-ai" aria-labelledby="qp-public-ai-heading">
+        <div className="qp-public-container qp-public-ai-inner">
+          <div className="qp-public-feature-copy">
+            <span className="qp-public-eyebrow">02 / ASK AI</span>
+            <h2 id="qp-public-ai-heading">Your questions.<br/><span>Answers with evidence.</span></h2>
+            <p>Choose a dataset and ask a business question in plain language. Inspect the underlying SQL, charts and results to understand where the answer comes from.</p>
+            <div className="qp-public-ai-example">
+              <span><Sparkles size={16}/> EXAMPLE QUESTION</span>
+              <p>How did sales performance change compared with last month?</p>
+              <small>Explore trends · Review SQL · Export results</small>
+            </div>
+            <button type="button" className="qp-public-text-link" onClick={startConnection}>Start exploring <ArrowRight size={17}/></button>
+          </div>
+          <figure className="qp-public-feature-visual">
+            <div className="qp-public-visual-top"><span><i/><i/><i/></span><small>ASK AI / ILLUSTRATION</small></div>
+            <img src="/landing/ask-ai.svg" alt="Illustration of an AI question translated into SQL and charts" width={800} height={600} loading="lazy" decoding="async"/>
+          </figure>
         </div>
       </section>
 
-      <section id="ask-ai" className="qp-land-section qp-land-ai" aria-labelledby="qp-land-ai-heading">
-        <div className="qp-land-ai-copy">
-          <span className="qp-land-eyebrow"><span className="qp-land-eyebrow-line" /> ASK AI</span>
-          <h2 id="qp-land-ai-heading">Ask the question.<br /><span>Explore the evidence.</span></h2>
-          <p>Turn natural-language questions into data-backed answers. Explore trends, drill into selected tables and see the SQL, visualizations and explanations behind each result.</p>
-          <ul className="qp-land-proof-list">
-            <li><span><Database size={17} /></span><div><strong>Choose your dataset</strong><small>Keep the analysis focused on the tables that matter.</small></div></li>
-            <li><span><BarChart3 size={17} /></span><div><strong>Ask in plain language</strong><small>Explore metrics without manually writing each query.</small></div></li>
-            <li><span><Check size={17} /></span><div><strong>Inspect the result</strong><small>Review the supporting SQL, tables, charts and exportable reports.</small></div></li>
-          </ul>
-        </div>
-        <div className="qp-land-ai-art">
-          <img src="/landing/ask-ai.svg" alt="QueryPilot AI question translated into read-only SQL and data-backed charts" width={800} height={600} loading="lazy" decoding="async" />
+      <section id="workflow" className="qp-public-container qp-public-workflow" aria-labelledby="qp-public-workflow-heading">
+        <header className="qp-public-section-heading">
+          <div><span className="qp-public-eyebrow">03 / GET STARTED</span><h2 id="qp-public-workflow-heading">From connection <span>to clarity.</span></h2></div>
+          <p>A straightforward workflow, built around your own connected data.</p>
+        </header>
+        <ol className="qp-public-steps">
+          {steps.map(({number, Icon, title, detail}) => (
+            <li key={number}><div className="qp-public-step-top"><span>{number}</span><Icon size={23} strokeWidth={1.6}/><ChevronRight className="qp-public-step-arrow" size={18}/></div><h3>{title}</h3><p>{detail}</p></li>
+          ))}
+        </ol>
+        <div className="qp-public-security"><LockKeyhole size={18}/><div><strong>Connected through Supabase authorization.</strong><p>Choose the projects you want to use through the existing secure connection flow.</p></div><FileText size={18} className="qp-public-security-end" aria-hidden="true"/></div>
+      </section>
+
+      <section className="qp-public-cta" aria-labelledby="qp-public-cta-heading">
+        <div className="qp-public-container qp-public-cta-inner">
+          <span className="qp-public-eyebrow">READY WHEN YOU ARE</span>
+          <h2 id="qp-public-cta-heading">Make your next decision<br/><span>with more clarity.</span></h2>
+          <p>Connect your Supabase project and bring your analytics, reporting and monitoring together.</p>
+          <button type="button" className="qp-public-cta-button" onClick={startConnection}>Connect your workspace <ArrowRight size={18}/></button>
+          <small><LockKeyhole size={14}/> Supabase authorization required</small>
         </div>
       </section>
 
-      <section id="workflow" className="qp-land-section qp-land-process" aria-labelledby="qp-land-process-heading">
-        <div className="qp-land-process-intro">
-          <span className="qp-land-eyebrow"><span className="qp-land-eyebrow-line" /> HOW IT WORKS</span>
-          <h2 id="qp-land-process-heading">From connection to clarity.</h2>
-          <p>From a secure data connection to insights, recurring reports and timely alerts.</p>
-        </div>
-        <div className="qp-land-steps">
-          <div className="qp-land-step">
-            <span className="qp-land-step-icon"><Database size={22} strokeWidth={1.7} /></span>
-            <span className="qp-land-step-number">STEP 01</span>
-            <h3>Connect</h3>
-            <p>Authorize your Supabase project and choose the data you want to explore.</p>
-          </div>
-          <div className="qp-land-step">
-            <span className="qp-land-step-icon"><FileText size={22} strokeWidth={1.7} /></span>
-            <span className="qp-land-step-number">STEP 02</span>
-            <h3>Understand</h3>
-            <p>Build dashboards, compare business metrics and schedule daily or weekly reports.</p>
-          </div>
-          <div className="qp-land-step">
-            <span className="qp-land-step-icon"><ShieldCheck size={22} strokeWidth={1.7} /></span>
-            <span className="qp-land-step-number">STEP 03</span>
-            <h3>Stay informed</h3>
-            <p>Keep track of report history, database changes and email notifications for unusual activity or KPI drops.</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="qp-land-final" aria-label="Start using QueryPilot">
-        <div className="qp-land-final-copy">
-          <span className="qp-land-final-kicker">YOUR DATA. A CLEARER VIEW.</span>
-          <h2>Make every decision<br />a little more informed.</h2>
-          <p>Bring analytics, scheduled reporting and intelligent alerts together in one place.</p>
-          <button type="button" onClick={startConnection} className="qp-land-final-button">
-            Get started <ArrowRight size={18} />
-          </button>
-          <div className="qp-land-final-note"><LockKeyhole size={14} /> Supabase authorization required</div>
-        </div>
-        <div className="qp-land-final-accent" aria-hidden="true">
-          <div className="qp-land-final-accent-ring">
-            <BarChart3 size={84} strokeWidth={1.1} />
-          </div>
-        </div>
-      </section>
-
-      <footer className="qp-land-footer">
-        <span className="qp-land-footer-brand"><img src="/querypilot-logo.svg" alt="" width={26} height={26} /> Query<strong>Pilot</strong></span>
-        <span>Data made clear.</span>
-        <span>Built around your connected data.</span>
+      <footer className="qp-public-container qp-public-footer">
+        <a href="#top" className="qp-public-footer-brand"><img src="/querypilot-logo.svg" alt="" width={32} height={32}/> Query<strong>Pilot</strong></a>
+        <nav aria-label="Footer navigation"><a href="#features">Platform</a><a href="#ask-ai">Ask AI</a><a href="#workflow">Workflow</a></nav>
+        <span>Business intelligence, connected.</span>
       </footer>
     </div>
   );

@@ -19,7 +19,7 @@
   --land-slate: #2F4A63;
   --land-blue: #5B91A3;
   --land-mint: #CFEAE0;
-  background: #fff;
+  background: #141c2a;
   color: var(--land-navy);
 }
 
@@ -98,7 +98,7 @@
   gap: 12px;
   margin-top: 25px;
   padding: 22px 2px 0;
-  border-top: 1px solid rgba(47, 74, 99, .12);
+  border-top: 1px solid rgba(141,160,194,0.14);
 }
 .qp-land-capability-strip > span {
   display: inline-flex;
@@ -118,9 +118,9 @@
 .qp-land-feature-card {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid rgba(47, 74, 99, .14);
+  border: 1px solid rgba(141,160,194,0.14);
   border-radius: 22px;
-  background: #fff;
+  background: #141c2a;
   transition: transform .22s ease, box-shadow .22s ease;
 }
 
@@ -177,7 +177,7 @@
   align-items: center;
   gap: clamp(40px, 6.5vw, 100px);
   padding: 76px 0 118px;
-  border-top: 1px solid rgba(47, 74, 99, .12);
+  border-top: 1px solid rgba(141,160,194,0.14);
 }
 
 .qp-land-ai-copy h2 {
@@ -202,7 +202,7 @@
 }
 
 .qp-land-proof-list li + li {
-  border-top: 1px solid rgba(47, 74, 99, .1);
+  border-top: 1px solid rgba(141,160,194,0.14);
 }
 
 .qp-land-proof-list li > span {
@@ -231,13 +231,13 @@
 
 .qp-land-ai-art {
   padding: 12px;
-  border: 1px solid rgba(47, 74, 99, .13);
+  border: 1px solid rgba(141,160,194,0.14);
   border-radius: 24px;
-  background: #fff;
+  background: #141c2a;
 }
 
 .qp-land-process {
-  border-top: 1px solid rgba(47, 74, 99, .12);
+  border-top: 1px solid rgba(141,160,194,0.14);
   padding: 86px 0 106px;
 }
 
@@ -259,7 +259,7 @@
 
 .qp-land-step {
   padding: 29px 28px 32px;
-  background: rgba(207, 234, 224, .26);
+  background: rgba(105,139,255,0.19);
   border-radius: 18px;
   min-width: 0;
 }
@@ -271,7 +271,7 @@
   place-items: center;
   margin-bottom: 24px;
   border-radius: 14px;
-  background: #fff;
+  background: #141c2a;
   color: var(--land-slate);
 }
 
@@ -343,7 +343,7 @@
 }
 
 .qp-land-final-button:hover {
-  background: #fff;
+  background: #141c2a;
 }
 
 .qp-land-final-note {
@@ -367,7 +367,7 @@
   width: min(270px, 100%);
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 1px solid rgba(207, 234, 224, .35);
+  border: 1px solid rgba(105,139,255,0.19);
   background: rgba(91, 145, 163, .11);
   box-shadow: 0 0 0 29px rgba(91, 145, 163, .09), 0 0 0 57px rgba(91, 145, 163, .045);
   color: var(--land-mint);
@@ -377,7 +377,7 @@
   max-width: 1180px;
   width: calc(100% - 80px);
   margin: 0 auto;
-  border-top: 1px solid rgba(47, 74, 99, .13);
+  border-top: 1px solid rgba(141,160,194,0.14);
   padding: 25px 0 40px;
   display: flex;
   align-items: center;

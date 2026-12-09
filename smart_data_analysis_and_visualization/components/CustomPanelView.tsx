@@ -15,7 +15,7 @@ type Props = {
   refreshVersion: number;
   onSelectGroup: (group: string) => void;
 };
-const colors = ["#2F4A63","#5B91A3","#CFEAE0","#131B2B"];
+const colors = ["#7898ff","#55c9dc","#405673","#d5e0f3"];
 const format = (n:number|null) => n===null || !Number.isFinite(n) ? "—" :
   new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(n);
 
@@ -60,13 +60,13 @@ export default function CustomPanelView({table,spec,filterDimension,filters,refr
     const progress=Math.max(0,Math.min(1,(value-minimum)/(maximum-minimum)));
     return <div className="qp-custom-gauge" role="img" aria-label={spec.title+": "+format(value)+" out of scale "+format(minimum)+" to "+format(maximum)}>
       <svg viewBox="0 0 260 170" aria-hidden="true" focusable="false">
-        <path d="M35 135 A95 95 0 0 1 225 135" fill="none" stroke="#CFEAE0" strokeWidth="19" strokeLinecap="round"/>
-        <path d="M35 135 A95 95 0 0 1 225 135" fill="none" stroke="#2F4A63" strokeWidth="19" strokeLinecap="round"
+        <path d="M35 135 A95 95 0 0 1 225 135" fill="none" stroke="#405673" strokeWidth="19" strokeLinecap="round"/>
+        <path d="M35 135 A95 95 0 0 1 225 135" fill="none" stroke="#7898ff" strokeWidth="19" strokeLinecap="round"
           pathLength="100" strokeDasharray={(progress*100)+" 100"}/>
-        <text x="130" y="115" textAnchor="middle" fill="#131B2B" fontSize="31" fontWeight="750">{format(value)}</text>
-        <text x="130" y="137" textAnchor="middle" fill="#5B91A3" fontSize="10">Current value</text>
-        <text x="26" y="162" fill="#2F4A63" fontSize="11">{format(minimum)}</text>
-        <text x="234" y="162" fill="#2F4A63" fontSize="11" textAnchor="end">{format(maximum)}</text>
+        <text x="130" y="115" textAnchor="middle" fill="#d5e0f3" fontSize="31" fontWeight="750">{format(value)}</text>
+        <text x="130" y="137" textAnchor="middle" fill="#55c9dc" fontSize="10">Current value</text>
+        <text x="26" y="162" fill="#7898ff" fontSize="11">{format(minimum)}</text>
+        <text x="234" y="162" fill="#7898ff" fontSize="11" textAnchor="end">{format(maximum)}</text>
       </svg>
       {value>maximum && <p>Above the configured target</p>}
       {value<minimum && <p>Below the configured scale</p>}
@@ -86,22 +86,22 @@ export default function CustomPanelView({table,spec,filterDimension,filters,refr
   </PieChart></ResponsiveContainer><ChartCategoryLegend rows={points} onSelect={linkable ? select : undefined}/></div>;
   if(spec.chart==="radar") return <div className="qp-chart-wrap"><ResponsiveContainer width="100%" height={310}>
     <RadarChart data={points.slice(0,12)} outerRadius="70%">
-      <PolarGrid stroke="#CFEAE0"/><PolarAngleAxis dataKey="label" tick={{fontSize:10,fill:"#2F4A63"}}/>
-      <Radar dataKey="value" name={measure} stroke="#2F4A63" fill="#5B91A3" fillOpacity={.28} strokeWidth={2}/><Tooltip/>
+      <PolarGrid stroke="#405673"/><PolarAngleAxis dataKey="label" tick={{fontSize:10,fill:"#2F4A63"}}/>
+      <Radar dataKey="value" name={measure} stroke="#7898ff" fill="#55c9dc" fillOpacity={.28} strokeWidth={2}/><Tooltip/>
     </RadarChart>
   </ResponsiveContainer><FullCategoryLabels labels={points.slice(0,12).map(point=>point.label)}/></div>;
   if(spec.chart==="line"||spec.chart==="area") return <div className="qp-chart-wrap"><ResponsiveContainer width="100%" height={260}>
     {spec.chart==="area"
-      ? <AreaChart data={points}><CartesianGrid strokeDasharray="3 3" stroke="#e6eeee"/><XAxis dataKey="label" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Area dataKey="value" name={measure} stroke="#2F4A63" fill="#CFEAE0" strokeWidth={2}/></AreaChart>
-      : <LineChart data={points}><CartesianGrid strokeDasharray="3 3" stroke="#e6eeee"/><XAxis dataKey="label" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Line dataKey="value" name={measure} stroke="#2F4A63" dot={{r:3}} strokeWidth={2}/></LineChart>}
+      ? <AreaChart data={points}><CartesianGrid strokeDasharray="3 3" stroke="#e6eeee"/><XAxis dataKey="label" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Area dataKey="value" name={measure} stroke="#7898ff" fill="#405673" strokeWidth={2}/></AreaChart>
+      : <LineChart data={points}><CartesianGrid strokeDasharray="3 3" stroke="#e6eeee"/><XAxis dataKey="label" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Line dataKey="value" name={measure} stroke="#7898ff" dot={{r:3}} strokeWidth={2}/></LineChart>}
   </ResponsiveContainer></div>;
   if(spec.chart==="column") return <div className="qp-chart-wrap qp-ranked-chart">
     <ScrollableChart minWidth={Math.max(550,points.length*62)}><ResponsiveContainer width="100%" height={320}>
       <BarChart data={points} margin={{top:10,right:16,bottom:60,left:0}}>
-        <CartesianGrid stroke="#CFEAE0" strokeDasharray="3 3" vertical={false}/>
+        <CartesianGrid stroke="#405673" strokeDasharray="3 3" vertical={false}/>
         <XAxis dataKey="label" tick={{fontSize:10,fill:"#2F4A63"}} interval={0} angle={-30} textAnchor="end" height={70}/>
         <YAxis tick={{fontSize:10}}/><Tooltip/>
-        <Bar dataKey="value" name={measure} fill="#5B91A3" radius={[5,5,0,0]}
+        <Bar dataKey="value" name={measure} fill="#55c9dc" radius={[5,5,0,0]}
           onClick={item=>{const row=item as {payload?:{label?:string}};select(row.payload?.label||"");}}/>
       </BarChart>
     </ResponsiveContainer></ScrollableChart>
@@ -113,7 +113,7 @@ export default function CustomPanelView({table,spec,filterDimension,filters,refr
       <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#e6eeee"/>
       <XAxis type="number" tick={{fontSize:10}}/>
       <YAxis dataKey="label" type="category" width={axisWidth} interval={0} tick={<CategoryTick width={axisWidth}/>} tickLine={false}/>
-      <Tooltip/><Bar dataKey="value" name={measure} fill="#5B91A3" radius={[0,5,5,0]}
+      <Tooltip/><Bar dataKey="value" name={measure} fill="#55c9dc" radius={[0,5,5,0]}
         onClick={item=>{const row=item as {payload?:{label?:string}};select(row.payload?.label||"");}}/>
     </BarChart>
   </ResponsiveContainer></ScrollableChart></div><FullCategoryLabels labels={points.map(point=>point.label)}/><p className="qp-chart-caption">Showing {points.length}{spec.resultLimit ? " of up to " + spec.resultLimit : ""} ranked categories, based on {measure.toLowerCase()}.</p></div>;
