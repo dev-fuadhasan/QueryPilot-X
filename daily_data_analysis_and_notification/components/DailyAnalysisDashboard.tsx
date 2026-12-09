@@ -1,703 +1,1237 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, ArrowLeft, Clock } from "lucide-react";
+import type { BusinessDomainId, DatabaseProfile, TableProfile } from "../profiler/types";
+import type { ComparisonPreset } from "../metrics/types";
+import type { ReportArchiveComparisonResult, UnifiedDailyAnalysisResult } from "../intelligence/types";
+import { DEFAULT_ALERT_RULES, sanitizeAlertRules, type AlertRules } from "../notifications";
+import type {
+  PersistentDailySettings,
+  PersistentReportRecord,
+  PersistentReportSummary,
+  ReportFrequency,
+  StorageCapabilityStatus
+} from "../storage/types";
+import type { ScheduleRuntimeSummary } from "../storage/schedule-provider";
 import {
-  Activity,
-  AlertCircle,
-  AlertTriangle,
-  BarChart3,
-  Bell,
-  BellOff,
-  CalendarDays,
-  CheckCheck,
-  CheckCircle2,
-  Clock,
-  Database,
-  DollarSign,
-  Download,
-  FileSpreadsheet,
-  Info,
-  RefreshCw,
-  Settings2,
-  ShieldCheck,
-  SlidersHorizontal,
-  Star,
-  Trash2,
-  TrendingUp,
-  type LucideIcon
-} from "lucide-react";
-import type { AnalysisDimension, AnalysisReport } from "../types";
-import type { AnalysisSettings } from "../settings";
-import { detectDatasetColumns, type DatasetMapping } from "../database/dataset-mapping";
-import {
-  DEFAULT_ALERT_RULES,
-  evaluateReportAlerts,
-  mergeAlerts,
-  sanitizeAlertRules,
-  type AlertRules,
-  type AlertSeverity,
-  type DailyReportAlert
-} from "../notifications";
-import { buildReportCsv, csvFilename } from "../export-csv";
-import type { Table } from "../../src/lib/database";
-import styles from "./DailyAnalysisNotifications.module.css";
+  buildReportHistoryQueryString,
+  createStaleResetSnapshot,
+  DEFAULT_REPORT_HISTORY_FILTERS,
+  formatShortTimestamp,
+  mergeToolAlertsWithReadState
+} from "./dashboard-helpers";
+import DomainDatasetBar from "./DomainDatasetBar";
+import DailyReportPanel, { type UnifiedPdfGenerateRequest } from "./DailyReportPanel";
+import DailyToolsSection from "./DailyToolsSection";
+import styles from "./DailyAnalysisDashboard.module.css";
 
 type Props = { onBack: () => void };
-type DayMode = "daily" | "weekly" | "monthly" | "manual";
-type AlertFilter = "all" | "unread" | "issues" | "positive";
 
-const ALERTS_STORAGE_KEY = "querypilot.dailyAlerts";
-const ALERT_RULES_STORAGE_KEY = "querypilot.dailyAlertRules";
+const READ_ALERTS_KEY = "querypilot.dailyAnalysis.readAlertIds";
+const LAST_DATASET_KEY = "querypilot.dailyAnalysis.lastDataset";
+const RECIPIENT_EMAIL_KEY = "querypilot.dailyAnalysis.recipientEmail";
+const SCHEDULE_PREFS_KEY = "querypilot.dailyAnalysis.schedulePrefs";
+const CLIENT_INTEL_CACHE_TTL_MS = 2 * 60 * 1000;
 
-const mappingFields = [
-  ["orderId", "Order ID"], ["orderDate", "Order date"], ["product", "Product"], ["category", "Category"],
-  ["quantity", "Quantity"], ["revenue", "Revenue / price"], ["cost", "Cost"], ["profit", "Profit"], ["discount", "Discount"],
-  ["status", "Order status"], ["gender", "Customer gender"], ["region", "Region"], ["rating", "Customer rating"]
-] as const;
+type SavedSchedulePrefs = {
+  autoReportEnabled: boolean;
+  frequency: ReportFrequency;
+  scheduledTime: string;
+  timezone: string;
+};
 
-const money = (value: number) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const number = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
-const displayMetric = (report: AnalysisReport, key: string, value: string) => !report.availableMetrics || report.availableMetrics.includes(key) ? value : "Unavailable";
+function loadSavedSchedulePrefs(): SavedSchedulePrefs | null {
+  try {
+    const raw = localStorage.getItem(SCHEDULE_PREFS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedSchedulePrefs>;
+    if (typeof parsed.autoReportEnabled !== "boolean") return null;
+    const freq: ReportFrequency = parsed.frequency === "weekly" || parsed.frequency === "monthly" ? parsed.frequency : "daily";
+    const time = typeof parsed.scheduledTime === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(parsed.scheduledTime)
+      ? parsed.scheduledTime
+      : "00:15";
+    const tz = typeof parsed.timezone === "string" && parsed.timezone.trim() ? parsed.timezone.trim() : "Asia/Dhaka";
+    return {
+      autoReportEnabled: parsed.autoReportEnabled,
+      frequency: freq,
+      scheduledTime: time,
+      timezone: tz
+    };
+  } catch {
+    return null;
+  }
+}
 
-function currentClockInTimezone(timeZone: string) {
+function saveLocalSchedulePrefs(prefs: SavedSchedulePrefs) {
+  try {
+    localStorage.setItem(SCHEDULE_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadSavedRecipientEmail(): string {
+  try {
+    return (localStorage.getItem(RECIPIENT_EMAIL_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function saveLocalRecipientEmail(email: string) {
+  try {
+    const cleaned = email.trim();
+    if (cleaned) localStorage.setItem(RECIPIENT_EMAIL_KEY, cleaned);
+    else localStorage.removeItem(RECIPIENT_EMAIL_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadLastDataset(): string {
+  try {
+    return localStorage.getItem(LAST_DATASET_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function saveLastDataset(tableName: string) {
+  try {
+    if (tableName) localStorage.setItem(LAST_DATASET_KEY, tableName);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadReadAlertIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(READ_ALERTS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((item): item is string => typeof item === "string")) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveReadAlertIds(ids: Set<string>) {
+  try {
+    localStorage.setItem(READ_ALERTS_KEY, JSON.stringify(Array.from(ids).slice(-200)));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function base64ToPdfBlob(base64: string): Blob {
+  const binary = window.atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: "application/pdf" });
+}
+
+function triggerPdfBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function getCurrentClockInTz(tz: string): { date: string; time: string } {
   try {
     const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
+      timeZone: tz,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23"
-    }).formatToParts(new Date()).reduce<Record<string, string>>((acc, part) => {
-      if (part.type !== "literal") acc[part.type] = part.value;
+    }).formatToParts(new Date()).reduce<Record<string, string>>((acc, p) => {
+      if (p.type !== "literal") acc[p.type] = p.value;
       return acc;
     }, {});
-    const hour = (parts.hour === "24" ? "00" : parts.hour || "00").padStart(2, "0");
-    const minute = (parts.minute || "00").padStart(2, "0");
-    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${hour}:${minute}` };
+    const hh = (parts.hour === "24" ? "00" : parts.hour || "00").padStart(2, "0");
+    const mm = (parts.minute || "00").padStart(2, "0");
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${hh}:${mm}` };
   } catch {
     const now = new Date();
-    const date = now.toISOString().slice(0, 10);
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    return { date, time };
+    return { date: now.toISOString().slice(0, 10), time: now.toISOString().slice(11, 16) };
   }
-}
-
-function MiniBars({ title, items, valueKey }: { title: string; items: AnalysisDimension[]; valueKey: "revenue" | "orders" | "units" }) {
-  const max = Math.max(...items.map(item => item[valueKey]), 1);
-  return <section className="analysis-card chart-card"><h2>{title}</h2>{items.length ? items.slice(0, 8).map(item => (
-    <div className="bar-row" key={item.label}><span title={item.label}>{item.label}</span><div><i style={{ width: `${Math.max((item[valueKey] / max) * 100, 2)}%` }}/></div><b>{valueKey === "revenue" ? money(item[valueKey]) : number(item[valueKey])}</b></div>
-  )) : <p className="analysis-empty">No completed records in this period.</p>}</section>;
-}
-
-function AlertSeverityIcon({ severity }: { severity: AlertSeverity }) {
-  if (severity === "critical") return <AlertCircle size={15} className={`${styles.alertIcon} ${styles.iconCritical}`}/>;
-  if (severity === "warning") return <AlertTriangle size={15} className={`${styles.alertIcon} ${styles.iconWarning}`}/>;
-  if (severity === "positive") return <CheckCircle2 size={15} className={`${styles.alertIcon} ${styles.iconPositive}`}/>;
-  return <Info size={15} className={`${styles.alertIcon} ${styles.iconInfo}`}/>;
-}
-
-function alertSeverityClass(severity: AlertSeverity) {
-  if (severity === "critical") return styles.severityCritical;
-  if (severity === "warning") return styles.severityWarning;
-  if (severity === "positive") return styles.severityPositive;
-  return styles.severityInfo;
 }
 
 export default function DailyAnalysisDashboard({ onBack }: Props) {
-  const [report, setReport] = useState<AnalysisReport | null>(null);
-  const [history, setHistory] = useState<AnalysisReport[]>([]);
-  const [dayMode, setDayMode] = useState<DayMode>("daily");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
-  const [selectedTime, setSelectedTime] = useState("00:15");
-  const [scheduleStatus, setScheduleStatus] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [pdfBusyId, setPdfBusyId] = useState<number | null>(null);
-  const [pdfMessage, setPdfMessage] = useState("");
-  const [settings, setSettings] = useState<AnalysisSettings>({ comparisonDays: 30, timezone: "Asia/Dhaka", dailyReportEnabled: true, notificationEnabled: true, scheduledTime: "00:15" });
-  const [datasetOpen, setDatasetOpen] = useState(false);
-  const [tables, setTables] = useState<Table[]>([]);
-  const [selectedTable, setSelectedTable] = useState("");
-  const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [alerts, setAlerts] = useState<DailyReportAlert[]>([]);
-  const [alertRules, setAlertRules] = useState<AlertRules>(DEFAULT_ALERT_RULES);
-  const [draftRules, setDraftRules] = useState<AlertRules>(DEFAULT_ALERT_RULES);
-  const [alertsOpen, setAlertsOpen] = useState(true);
-  const [rulesOpen, setRulesOpen] = useState(false);
-  const [alertFilter, setAlertFilter] = useState<AlertFilter>("all");
-  const lastAutoRunRef = useRef<string>("");
-  const armedScheduleRef = useRef<{ date: string; time: string; armedAt: string } | null>(null);
-  const alertRulesRef = useRef<AlertRules>(DEFAULT_ALERT_RULES);
+  const [selectedDomain, setSelectedDomain] = useState<BusinessDomainId>("sales_ecommerce");
+  const [selectedDataset, setSelectedDataset] = useState<string>("");
+  const [columnOverrides, setColumnOverrides] = useState<Record<string, string>>({});
+  const [comparisonPreset, setComparisonPreset] = useState<ComparisonPreset>("previous_day");
+  const [manualPeriodStart, setManualPeriodStart] = useState<string>("");
+  const [manualPeriodEnd, setManualPeriodEnd] = useState<string>("");
 
-  function persistAlerts(nextAlerts: DailyReportAlert[]) {
-    setAlerts(nextAlerts);
-    try { localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(nextAlerts)); } catch { /* ignore storage quota */ }
+  const [profile, setProfile] = useState<DatabaseProfile | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState<boolean>(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const [settings, setSettings] = useState<PersistentDailySettings | null>(null);
+  const [storageStatus, setStorageStatus] = useState<StorageCapabilityStatus | null>(null);
+  const [scheduleSummary, setScheduleSummary] = useState<ScheduleRuntimeSummary | null>(null);
+  const [loadingSettings, setLoadingSettings] = useState<boolean>(true);
+  const [savingSchedule, setSavingSchedule] = useState<boolean>(false);
+  const [recipientEmail, setRecipientEmail] = useState<string>("");
+  const [emailServiceConfigured, setEmailServiceConfigured] = useState<boolean>(true);
+  const [savingEmail, setSavingEmail] = useState<boolean>(false);
+  const [saveFeedback, setSaveFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Unified Daily Intelligence state (7 Daily Analysis Tools rendered directly as cards)
+  const [intelligence, setIntelligence] = useState<UnifiedDailyAnalysisResult | null>(null);
+  const [loadingIntelligence, setLoadingIntelligence] = useState<boolean>(false);
+  const [intelligenceError, setIntelligenceError] = useState<string | null>(null);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
+
+  // Archived reports & comparison state (Tool #7 card)
+  const [archivedReports, setArchivedReports] = useState<PersistentReportSummary[]>([]);
+  const [loadingArchive, setLoadingArchive] = useState<boolean>(false);
+  const [archiveComparison, setArchiveComparison] = useState<ReportArchiveComparisonResult | null>(null);
+  const [comparingArchive, setComparingArchive] = useState<boolean>(false);
+  const [archiveCompareError, setArchiveCompareError] = useState<string | null>(null);
+
+  const [readAlertIds, setReadAlertIds] = useState<Set<string>>(() => new Set());
+  const [savingAlertRules, setSavingAlertRules] = useState<boolean>(false);
+  const [generatingPdf, setGeneratingPdf] = useState<boolean>(false);
+  const [pdfGenerateError, setPdfGenerateError] = useState<string | null>(null);
+  const [pdfGenerateNotice, setPdfGenerateNotice] = useState<string | null>(null);
+  const [downloadingReportId, setDownloadingReportId] = useState<string | null>(null);
+  const [pdfDownloadError, setPdfDownloadError] = useState<string | null>(null);
+
+  // Request sequence guards prevent stale async responses from flashing after a domain/dataset switch
+  const profileSeqRef = useRef(0);
+  const intelSeqRef = useRef(0);
+  const archiveSeqRef = useRef(0);
+  const initializedRef = useRef(false);
+  const lastScheduledCheckKeyRef = useRef<string>("");
+  const runningScheduledRef = useRef(false);
+  const pdfCacheRef = useRef<Map<string, { base64: string; filename: string }>>(new Map());
+  const profileRef = useRef<DatabaseProfile | null>(null);
+  const intelCacheRef = useRef<Map<string, { value: UnifiedDailyAnalysisResult; expiresAt: number }>>(new Map());
+  const intelAbortRef = useRef<AbortController | null>(null);
+
+  const timezone = settings?.timezone || "Asia/Dhaka";
+  const alertRules: AlertRules = useMemo(
+    () => sanitizeAlertRules(settings?.alertRules || DEFAULT_ALERT_RULES),
+    [settings?.alertRules]
+  );
+
+  const availableTables = profile?.tables || [];
+  const currentTableProfile = useMemo(
+    () => availableTables.find(item => item.name === selectedDataset) || null,
+    [availableTables, selectedDataset]
+  );
+  const currentUnderstanding = selectedDataset && profile?.tableUnderstandings
+    ? profile.tableUnderstandings[selectedDataset] || null
+    : null;
+
+  const displayAlerts = useMemo(
+    () => mergeToolAlertsWithReadState(intelligence?.tools.alerts || [], readAlertIds),
+    [intelligence?.tools.alerts, readAlertIds]
+  );
+
+  const loadArchiveReports = useCallback(async () => {
+    const seq = ++archiveSeqRef.current;
+    setLoadingArchive(true);
+    try {
+      const qs = buildReportHistoryQueryString(DEFAULT_REPORT_HISTORY_FILTERS);
+      const response = await fetch(`/api/daily-analysis/reports?${qs}`, { cache: "no-store" });
+      const data = await response.json();
+      if (seq !== archiveSeqRef.current) return;
+      if (data.storageStatus) {
+        setStorageStatus(data.storageStatus as StorageCapabilityStatus);
+      }
+      if (!response.ok) {
+        setArchivedReports([]);
+        return;
+      }
+      const items = Array.isArray(data.reports) ? (data.reports as PersistentReportSummary[]) : [];
+      setArchivedReports(items);
+    } catch {
+      if (seq !== archiveSeqRef.current) return;
+      setArchivedReports([]);
+    } finally {
+      if (seq === archiveSeqRef.current) {
+        setLoadingArchive(false);
+      }
+    }
+  }, []);
+
+  const loadProfile = useCallback(async (_domain?: BusinessDomainId, preferredTable?: string | null, fresh = false) => {
+    const seq = ++profileSeqRef.current;
+    setLoadingProfile(true);
+    setProfileError(null);
+    try {
+      const response = await fetch(fresh ? "/api/daily-analysis/profile?fresh=1" : "/api/daily-analysis/profile", { cache: "no-store" });
+      const data = await response.json();
+      if (seq !== profileSeqRef.current) return null;
+      if (!response.ok) {
+        throw new Error(data.error || "Could not profile the connected database.");
+      }
+      const nextProfile = data.profile as DatabaseProfile;
+      profileRef.current = nextProfile;
+      setProfile(nextProfile);
+
+      const tables = nextProfile.tables || [];
+      const resolvedTable =
+        (preferredTable && tables.find(t => t.name === preferredTable)?.name)
+        || (selectedDataset && tables.find(t => t.name === selectedDataset)?.name)
+        || nextProfile.suggestedDomain?.matchedTables[0]
+        || tables[0]?.name
+        || "";
+
+      if (resolvedTable) {
+        saveLastDataset(resolvedTable);
+        if (resolvedTable !== selectedDataset) {
+          setSelectedDataset(resolvedTable);
+        }
+      }
+      return { nextProfile, resolvedTable };
+    } catch (error) {
+      if (seq !== profileSeqRef.current) return null;
+      setProfileError(error instanceof Error ? error.message : "Could not profile the connected database.");
+      return null;
+    } finally {
+      if (seq === profileSeqRef.current) {
+        setLoadingProfile(false);
+      }
+    }
+  }, [selectedDataset]);
+
+  const loadIntelligence = useCallback(async (params: {
+    domain?: BusinessDomainId;
+    table: string;
+    preset: ComparisonPreset;
+    overrides: Record<string, string>;
+    tz: string;
+    rules: AlertRules;
+    latestAvailableDate?: string | null;
+    periodStart?: string;
+    periodEnd?: string;
+    tableProfile?: TableProfile | null;
+    fresh?: boolean;
+  }) => {
+    if (!params.table) return;
+    saveLastDataset(params.table);
+    const hasManualPeriod = Boolean(params.periodStart && params.periodEnd);
+    const cacheKey = [
+      params.table,
+      params.preset,
+      hasManualPeriod ? `${params.periodStart}..${params.periodEnd}` : "auto",
+      params.tz,
+      JSON.stringify(params.overrides || {})
+    ].join("|");
+
+    if (params.fresh) {
+      intelCacheRef.current.clear();
+    } else {
+      const hit = intelCacheRef.current.get(cacheKey);
+      if (hit && Date.now() <= hit.expiresAt) {
+        intelSeqRef.current += 1;
+        intelAbortRef.current?.abort();
+        setIntelligence(hit.value);
+        setIntelligenceError(null);
+        if (hit.value.domainId) {
+          setSelectedDomain(hit.value.domainId);
+        }
+        setLastRefreshedAt(hit.value.generatedAt || new Date().toISOString());
+        setLoadingIntelligence(false);
+        return;
+      }
+    }
+
+    intelAbortRef.current?.abort();
+    const controller = new AbortController();
+    intelAbortRef.current = controller;
+
+    const seq = ++intelSeqRef.current;
+    setLoadingIntelligence(true);
+    setIntelligenceError(null);
+    const forwardedProfile = params.fresh
+      ? undefined
+      : (params.tableProfile || profileRef.current?.tables.find(t => t.name === params.table) || undefined);
+
+    try {
+      const response = await fetch("/api/daily-analysis/intelligence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          table: params.table,
+          timezone: params.tz,
+          comparisonPreset: params.preset,
+          periodStart: hasManualPeriod ? params.periodStart : undefined,
+          periodEnd: hasManualPeriod ? params.periodEnd : undefined,
+          includeAllDatasetColumns: true,
+          anchorToDatasetDates: !hasManualPeriod,
+          fresh: params.fresh === true,
+          overrides: Object.keys(params.overrides).length ? params.overrides : undefined,
+          alertRules: params.rules,
+          ...(forwardedProfile ? { tableProfile: forwardedProfile } : {})
+        })
+      });
+      const data = await response.json();
+      if (seq !== intelSeqRef.current) return;
+      if (!response.ok) {
+        throw new Error(data.error || "Could not run Smart Data Understanding analysis.");
+      }
+      const nextIntel = data.intelligence as UnifiedDailyAnalysisResult;
+      intelCacheRef.current.set(cacheKey, {
+        value: nextIntel,
+        expiresAt: Date.now() + CLIENT_INTEL_CACHE_TTL_MS
+      });
+      if (intelCacheRef.current.size > 24) {
+        const oldestKey = intelCacheRef.current.keys().next().value;
+        if (oldestKey) intelCacheRef.current.delete(oldestKey);
+      }
+      setIntelligence(nextIntel);
+      if (nextIntel.domainId) {
+        setSelectedDomain(nextIntel.domainId);
+      }
+      setLastRefreshedAt(nextIntel.generatedAt || new Date().toISOString());
+    } catch (error) {
+      if (controller.signal.aborted || seq !== intelSeqRef.current) return;
+      setIntelligenceError(error instanceof Error ? error.message : "Could not run Smart Data Understanding analysis.");
+    } finally {
+      if (seq === intelSeqRef.current) {
+        setLoadingIntelligence(false);
+      }
+    }
+  }, []);
+
+  // Initial load: launch settings + profile + archive + optimistic intelligence ALL IN PARALLEL (zero waterfall!)
+  useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+    setReadAlertIds(loadReadAlertIds());
+
+    void (async () => {
+      setLoadingSettings(true);
+      const cachedLastTable = loadLastDataset();
+      if (cachedLastTable) {
+        setSelectedDataset(cachedLastTable);
+      }
+
+      // Start all independent initial requests simultaneously instead of waiting sequentially
+      const settingsPromise = fetch("/api/daily-analysis/settings", { cache: "no-store" })
+        .then(async res => {
+          const data = await res.json();
+          return res.ok && data.settings ? data : null;
+        })
+        .catch(() => null);
+
+      const profilePromise = loadProfile(undefined, cachedLastTable || null, false);
+      const archivePromise = loadArchiveReports();
+
+      // If we already know the last active table from localStorage, load intelligence immediately in parallel!
+      let optimisticTableRan = "";
+      const optimisticIntelPromise = cachedLastTable
+        ? (() => {
+            optimisticTableRan = cachedLastTable;
+            return loadIntelligence({
+              table: cachedLastTable,
+              preset: "previous_day",
+              overrides: {},
+              tz: "Asia/Dhaka",
+              rules: DEFAULT_ALERT_RULES
+            });
+          })()
+        : Promise.resolve();
+
+      const settingsData = await settingsPromise;
+      let initialDomain: BusinessDomainId = "sales_ecommerce";
+      let initialTable: string | null = cachedLastTable || null;
+      let initialOverrides: Record<string, string> = {};
+      let initialTz = "Asia/Dhaka";
+      let initialRules: AlertRules = DEFAULT_ALERT_RULES;
+
+      if (settingsData?.settings) {
+        const loaded = settingsData.settings as PersistentDailySettings;
+        const localSchedulePrefs = loadSavedSchedulePrefs();
+        // Keep the user's last selected enabled/disabled schedule choice even if a cold serverless container reset /tmp
+        const effectiveSettings: PersistentDailySettings = (!settingsData.persisted && localSchedulePrefs)
+          ? {
+              ...loaded,
+              autoReportEnabled: localSchedulePrefs.autoReportEnabled,
+              frequency: localSchedulePrefs.frequency,
+              scheduledTime: localSchedulePrefs.scheduledTime,
+              timezone: localSchedulePrefs.timezone
+            }
+          : loaded;
+
+        setSettings(effectiveSettings);
+        saveLocalSchedulePrefs({
+          autoReportEnabled: effectiveSettings.autoReportEnabled,
+          frequency: effectiveSettings.frequency,
+          scheduledTime: effectiveSettings.scheduledTime,
+          timezone: effectiveSettings.timezone
+        });
+        if (!settingsData.persisted && localSchedulePrefs) {
+          void fetch("/api/daily-analysis/settings", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              autoReportEnabled: localSchedulePrefs.autoReportEnabled,
+              frequency: localSchedulePrefs.frequency,
+              scheduledTime: localSchedulePrefs.scheduledTime,
+              timezone: localSchedulePrefs.timezone,
+              selectedDomain: effectiveSettings.selectedDomain,
+              selectedDataset: effectiveSettings.selectedDataset || cachedLastTable || null
+            })
+          }).catch(() => undefined);
+        }
+        setStorageStatus(settingsData.storageStatus || null);
+        setScheduleSummary(settingsData.scheduleSummary || null);
+        if (typeof settingsData.emailServiceConfigured === "boolean") {
+          setEmailServiceConfigured(settingsData.emailServiceConfigured);
+        }
+        const serverEmail = typeof settingsData.recipientEmail === "string" ? settingsData.recipientEmail.trim() : "";
+        const localEmail = loadSavedRecipientEmail();
+        const effectiveEmail = serverEmail || localEmail;
+        if (effectiveEmail) {
+          setRecipientEmail(effectiveEmail);
+          saveLocalRecipientEmail(effectiveEmail);
+          if (!serverEmail && localEmail) {
+            void fetch("/api/daily-analysis/settings", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ recipientEmail: localEmail })
+            }).catch(() => undefined);
+          }
+        }
+        initialDomain = effectiveSettings.selectedDomain || "sales_ecommerce";
+        initialTable = effectiveSettings.selectedDataset || initialTable;
+        initialOverrides = effectiveSettings.columnOverrides || {};
+        initialTz = effectiveSettings.timezone || "Asia/Dhaka";
+        initialRules = sanitizeAlertRules(effectiveSettings.alertRules || DEFAULT_ALERT_RULES);
+        setSelectedDomain(initialDomain);
+        if (initialTable) setSelectedDataset(initialTable);
+        setColumnOverrides(initialOverrides);
+      }
+      setLoadingSettings(false);
+
+      const [profileResult] = await Promise.all([profilePromise, archivePromise, optimisticIntelPromise]);
+
+      const tableToRun = profileResult?.resolvedTable || initialTable || "";
+      const profiledTable = profileResult?.nextProfile.tables.find(t => t.name === tableToRun) || null;
+      const autoDomain = profileResult?.nextProfile.tableUnderstandings?.[tableToRun]?.domainId
+        || profileResult?.nextProfile.suggestedDomain?.domainId
+        || initialDomain;
+      if (autoDomain !== initialDomain) {
+        setSelectedDomain(autoDomain);
+      }
+      const needsFollowUpIntel = Boolean(
+        tableToRun && (
+          tableToRun !== optimisticTableRan
+          || Object.keys(initialOverrides).length > 0
+          || initialTz !== "Asia/Dhaka"
+        )
+      );
+      if (needsFollowUpIntel) {
+        await loadIntelligence({
+          domain: autoDomain,
+          table: tableToRun,
+          preset: "previous_day",
+          overrides: initialOverrides,
+          tz: initialTz,
+          rules: initialRules,
+          latestAvailableDate: profiledTable?.freshness.latestDate || null
+        });
+      }
+    })();
+  }, [loadArchiveReports, loadIntelligence, loadProfile]);
+
+  // Compatible event-driven refresh hook
+  useEffect(() => {
+    const handleRefreshEvent = () => {
+      if (!selectedDataset) return;
+      void loadIntelligence({
+        domain: selectedDomain,
+        table: selectedDataset,
+        preset: comparisonPreset,
+        overrides: columnOverrides,
+        tz: timezone,
+        rules: alertRules
+      });
+      void loadArchiveReports();
+    };
+    window.addEventListener("querypilot:daily-analysis-refresh", handleRefreshEvent);
+    return () => window.removeEventListener("querypilot:daily-analysis-refresh", handleRefreshEvent);
+  }, [
+    alertRules,
+    columnOverrides,
+    comparisonPreset,
+    loadArchiveReports,
+    loadIntelligence,
+    selectedDataset,
+    selectedDomain,
+    timezone
+  ]);
+
+  function resetStaleResults() {
+    const reset = createStaleResetSnapshot();
+    setIntelligence(reset.intelligence);
+    setArchiveComparison(reset.archiveComparison);
+    setIntelligenceError(null);
+    setArchiveCompareError(null);
   }
 
-  function evaluateAndRecordAlerts(targetReport: AnalysisReport, rulesOverride?: AlertRules) {
-    const activeRules = rulesOverride || alertRulesRef.current;
-    const generated = evaluateReportAlerts(targetReport, activeRules);
-    if (!generated.length) return;
-    setAlerts(prev => {
-      const next = mergeAlerts(prev, generated, 50);
-      try { localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore storage quota */ }
+  async function handleDomainChange(nextDomain: BusinessDomainId) {
+    if (nextDomain === selectedDomain) return;
+    resetStaleResults();
+    setSelectedDomain(nextDomain);
+    setColumnOverrides({});
+    const result = await loadProfile(nextDomain, selectedDataset);
+    const nextTable = result?.resolvedTable || selectedDataset;
+    if (nextTable) {
+      await loadIntelligence({
+        domain: nextDomain,
+        table: nextTable,
+        preset: comparisonPreset,
+        overrides: {},
+        tz: timezone,
+        rules: alertRules
+      });
+    }
+  }
+
+  async function handleDatasetChange(nextTable: string) {
+    if (nextTable === selectedDataset) return;
+    setSelectedDataset(nextTable);
+    setColumnOverrides({});
+    setManualPeriodStart("");
+    setManualPeriodEnd("");
+    setIntelligenceError(null);
+    const profiledTable = availableTables.find(t => t.name === nextTable) || null;
+    const autoDomain = profile?.tableUnderstandings?.[nextTable]?.domainId || selectedDomain;
+    if (autoDomain !== selectedDomain) {
+      setSelectedDomain(autoDomain);
+    }
+    if (nextTable) {
+      await loadIntelligence({
+        domain: autoDomain,
+        table: nextTable,
+        preset: comparisonPreset,
+        overrides: {},
+        tz: timezone,
+        rules: alertRules,
+        tableProfile: profiledTable,
+        latestAvailableDate: profiledTable?.freshness.latestDate || null
+      });
+    }
+  }
+
+  async function handleRefreshAll() {
+    if (!selectedDataset) return;
+    await Promise.all([
+      loadProfile(selectedDomain, selectedDataset, true),
+      loadIntelligence({
+        domain: selectedDomain,
+        table: selectedDataset,
+        preset: comparisonPreset,
+        overrides: columnOverrides,
+        tz: timezone,
+        rules: alertRules,
+        latestAvailableDate: currentTableProfile?.freshness.latestDate || null,
+        fresh: true
+      }),
+      loadArchiveReports()
+    ]);
+  }
+
+  async function handleComparisonPresetChange(nextPreset: ComparisonPreset) {
+    setComparisonPreset(nextPreset);
+    // Selecting "All Data (Full Dataset)" clears any narrower manual window so all rows are analyzed
+    const useManual = nextPreset !== "none" && Boolean(manualPeriodStart && manualPeriodEnd);
+    if (nextPreset === "none" && (manualPeriodStart || manualPeriodEnd)) {
+      setManualPeriodStart("");
+      setManualPeriodEnd("");
+    }
+    if (!selectedDataset) return;
+    await loadIntelligence({
+      domain: selectedDomain,
+      table: selectedDataset,
+      preset: nextPreset,
+      overrides: columnOverrides,
+      tz: timezone,
+      rules: alertRules,
+      periodStart: useManual ? manualPeriodStart : undefined,
+      periodEnd: useManual ? manualPeriodEnd : undefined,
+      latestAvailableDate: currentTableProfile?.freshness.latestDate || null
+    });
+  }
+
+  async function handleApplyManualPeriod(start: string, end: string) {
+    setManualPeriodStart(start);
+    setManualPeriodEnd(end);
+    if (!selectedDataset) return;
+    await loadIntelligence({
+      domain: selectedDomain,
+      table: selectedDataset,
+      preset: comparisonPreset,
+      overrides: columnOverrides,
+      tz: timezone,
+      rules: alertRules,
+      periodStart: start,
+      periodEnd: end,
+      latestAvailableDate: currentTableProfile?.freshness.latestDate || null
+    });
+  }
+
+  async function handleClearManualPeriod() {
+    setManualPeriodStart("");
+    setManualPeriodEnd("");
+    if (!selectedDataset) return;
+    await loadIntelligence({
+      domain: selectedDomain,
+      table: selectedDataset,
+      preset: comparisonPreset,
+      overrides: columnOverrides,
+      tz: timezone,
+      rules: alertRules,
+      latestAvailableDate: currentTableProfile?.freshness.latestDate || null
+    });
+  }
+
+  const triggerScheduledRun = useCallback(async (forceRun = false) => {
+    if (runningScheduledRef.current) return;
+    runningScheduledRef.current = true;
+    try {
+      const response = await fetch("/api/daily-analysis/reports/run-scheduled", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          forceRun,
+          dataset: selectedDataset || undefined,
+          domain: selectedDomain || undefined,
+          comparisonPreset,
+          recipientEmail: recipientEmail || undefined
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return;
+      }
+      if (data.storageStatus) {
+        setStorageStatus(data.storageStatus as StorageCapabilityStatus);
+      }
+      if (data.generated) {
+        const latestAuto = data.latestAutomaticReport as PersistentReportSummary | null;
+        if (latestAuto && typeof data.pdfBase64 === "string" && data.pdfBase64.length > 0) {
+          pdfCacheRef.current.set(latestAuto.id, {
+            base64: data.pdfBase64,
+            filename: latestAuto.pdfFilename || `querypilot-x-${latestAuto.domainId}-${latestAuto.periodStart}-to-${latestAuto.periodEnd}.pdf`
+          });
+        }
+        const periodSummary = latestAuto ? ` (${latestAuto.periodStart} to ${latestAuto.periodEnd})` : "";
+        const delivery = data.emailDelivery as { attempted?: boolean; sent?: boolean; recipientEmail?: string; error?: string } | undefined;
+        const emailSuffix = delivery?.sent && delivery.recipientEmail
+          ? ` and emailed to ${delivery.recipientEmail}.`
+          : delivery?.attempted && delivery.error && delivery.recipientEmail
+            ? ` and ready to download. (Email to ${delivery.recipientEmail} failed: ${delivery.error})`
+            : " and ready to download.";
+        const confirmText = `Automatic PDF generated successfully${periodSummary}${emailSuffix}`;
+        setSaveFeedback({ type: "success", text: confirmText });
+        setPdfGenerateNotice(confirmText);
+        if (latestAuto) {
+          setArchivedReports(prev => [latestAuto, ...prev.filter(item => item.id !== latestAuto.id)]);
+          setScheduleSummary(prev => (prev ? { ...prev, latestAutomaticReport: latestAuto } : prev));
+        }
+        void loadArchiveReports();
+      }
+    } catch {
+      // Background scheduled check errors are non-blocking
+    } finally {
+      runningScheduledRef.current = false;
+    }
+  }, [comparisonPreset, loadArchiveReports, recipientEmail, selectedDataset, selectedDomain]);
+
+  // Watch the configured schedule clock while the dashboard is open and auto-generate when due
+  useEffect(() => {
+    if (!settings?.autoReportEnabled || !selectedDataset) return;
+    const checkDue = () => {
+      const clock = getCurrentClockInTz(settings.timezone || "Asia/Dhaka");
+      const dueTime = settings.scheduledTime || "00:15";
+      if (clock.time < dueTime) return;
+      const checkKey = `${clock.date}|${settings.frequency}|${dueTime}|${selectedDataset}`;
+      if (lastScheduledCheckKeyRef.current === checkKey) return;
+      lastScheduledCheckKeyRef.current = checkKey;
+      void triggerScheduledRun(false);
+    };
+    checkDue();
+    const timer = window.setInterval(checkDue, 20_000);
+    return () => window.clearInterval(timer);
+  }, [
+    selectedDataset,
+    settings?.autoReportEnabled,
+    settings?.frequency,
+    settings?.scheduledTime,
+    settings?.timezone,
+    triggerScheduledRun
+  ]);
+
+  async function handleSaveSchedule(payload: {
+    autoReportEnabled: boolean;
+    frequency: ReportFrequency;
+    scheduledTime: string;
+    timezone: string;
+  }) {
+    // Persist user's last choice immediately so reloads/cold starts never flip it back
+    saveLocalSchedulePrefs(payload);
+    setSettings(prev => (prev ? { ...prev, ...payload } : prev));
+    setSavingSchedule(true);
+    setSaveFeedback(null);
+    try {
+      const response = await fetch("/api/daily-analysis/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...payload,
+          selectedDomain,
+          selectedDataset: selectedDataset || null,
+          columnOverrides
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not save schedule settings.");
+      }
+      const savedSettings = data.settings as PersistentDailySettings;
+      setSettings(savedSettings);
+      saveLocalSchedulePrefs({
+        autoReportEnabled: savedSettings.autoReportEnabled,
+        frequency: savedSettings.frequency,
+        scheduledTime: savedSettings.scheduledTime,
+        timezone: savedSettings.timezone
+      });
+      if (data.storageStatus) setStorageStatus(data.storageStatus as StorageCapabilityStatus);
+      if (data.scheduleSummary) setScheduleSummary(data.scheduleSummary as ScheduleRuntimeSummary);
+      lastScheduledCheckKeyRef.current = "";
+
+      setSaveFeedback({
+        type: "success",
+        text: savedSettings.autoReportEnabled
+          ? `Schedule updated (${savedSettings.frequency} at ${savedSettings.scheduledTime} ${savedSettings.timezone}). Automatic PDF will generate when due.`
+          : "Automatic report generation paused."
+      });
+      if (savedSettings.autoReportEnabled) {
+        const clock = getCurrentClockInTz(savedSettings.timezone || "Asia/Dhaka");
+        if (clock.time >= savedSettings.scheduledTime) {
+          void triggerScheduledRun(false);
+        }
+      }
+    } catch (error) {
+      setSaveFeedback({
+        type: "error",
+        text: error instanceof Error ? error.message : "Could not save schedule settings."
+      });
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
+
+  async function handleSaveRecipientEmail(nextEmail: string) {
+    setSavingEmail(true);
+    setSaveFeedback(null);
+    try {
+      const cleaned = nextEmail.trim();
+      const response = await fetch("/api/daily-analysis/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientEmail: cleaned,
+          ...(settings
+            ? {
+                autoReportEnabled: settings.autoReportEnabled,
+                frequency: settings.frequency,
+                scheduledTime: settings.scheduledTime,
+                timezone: settings.timezone,
+                selectedDomain,
+                selectedDataset: selectedDataset || settings.selectedDataset || null
+              }
+            : {})
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not save delivery email.");
+      }
+      const savedEmail = typeof data.recipientEmail === "string" ? data.recipientEmail.trim() : cleaned;
+      setRecipientEmail(savedEmail);
+      saveLocalRecipientEmail(savedEmail);
+      if (typeof data.emailServiceConfigured === "boolean") {
+        setEmailServiceConfigured(data.emailServiceConfigured);
+      }
+      setSaveFeedback({
+        type: "success",
+        text: savedEmail
+          ? `PDF delivery email saved (${savedEmail}). Every generated PDF will be sent automatically.`
+          : "PDF delivery email cleared."
+      });
+    } catch (error) {
+      setSaveFeedback({
+        type: "error",
+        text: error instanceof Error ? error.message : "Could not save delivery email."
+      });
+    } finally {
+      setSavingEmail(false);
+    }
+  }
+
+  async function handleGeneratePdf(requestPayload: UnifiedPdfGenerateRequest) {
+    if (generatingPdf || !selectedDataset) return;
+    setGeneratingPdf(true);
+    setPdfGenerateError(null);
+    setPdfGenerateNotice(null);
+    try {
+      const earliest = currentTableProfile?.freshness.earliestDate?.slice(0, 10) || null;
+      const latest = currentTableProfile?.freshness.latestDate?.slice(0, 10) || null;
+      const startDate = requestPayload.startDate?.trim() || "";
+      const endDate = requestPayload.endDate?.trim() || "";
+      const hasManualDates = Boolean(startDate && endDate);
+
+      const quickRange: "all_history" | "last_30_days" | "custom" = hasManualDates
+        ? "custom"
+        : requestPayload.comparisonPreset === "none"
+          ? "all_history"
+          : "last_30_days";
+
+      const response = await fetch("/api/daily-analysis/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "manual",
+          table: selectedDataset,
+          domain: selectedDomain,
+          quickRange,
+          ...(hasManualDates ? { startDate, endDate } : {}),
+          comparisonPreset: requestPayload.comparisonPreset,
+          anchorToDatasetDates: !hasManualDates,
+          timezone,
+          recipientEmail: recipientEmail || undefined,
+          overrides: Object.keys(columnOverrides).length ? columnOverrides : undefined,
+          earliestAvailableDate: earliest || undefined,
+          latestAvailableDate: latest || undefined
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not generate and store the PDF report.");
+      }
+      const created = data.report as PersistentReportRecord;
+      if (created.pdfStatus === "generated") {
+        const filename = created.pdfFilename || `querypilot-x-${created.domainId}-${created.periodStart}-to-${created.periodEnd}.pdf`;
+        if (typeof data.pdfBase64 === "string" && data.pdfBase64.length > 0) {
+          pdfCacheRef.current.set(created.id, {
+            base64: data.pdfBase64,
+            filename
+          });
+        }
+        const delivery = data.emailDelivery as { attempted?: boolean; sent?: boolean; recipientEmail?: string; error?: string } | undefined;
+        const emailSuffix = delivery?.sent && delivery.recipientEmail
+          ? ` and emailed to ${delivery.recipientEmail}.`
+          : delivery?.attempted && delivery.error && delivery.recipientEmail
+            ? ` and ready to download. (Email to ${delivery.recipientEmail} failed: ${delivery.error})`
+            : " and ready to download.";
+        setPdfGenerateNotice(
+          `PDF generated successfully (${created.periodStart} to ${created.periodEnd})${emailSuffix}`
+        );
+        // Immediately reflect the new PDF in Latest Stored PDF & Archive
+        setArchivedReports(prev => [created, ...prev.filter(item => item.id !== created.id)]);
+      } else {
+        setPdfGenerateError(created.pdfError || "Report metadata saved, but PDF storage did not complete.");
+      }
+      void loadArchiveReports();
+    } catch (error) {
+      setPdfGenerateError(error instanceof Error ? error.message : "Could not generate and store the PDF report.");
+    } finally {
+      setGeneratingPdf(false);
+    }
+  }
+
+  async function handleDownloadPdf(report: PersistentReportSummary | PersistentReportRecord, compareWithId?: string) {
+    if (downloadingReportId) return;
+    setDownloadingReportId(report.id);
+    setPdfDownloadError(null);
+    try {
+      const suffix = compareWithId ? "-comparison" : "";
+      const fallbackFilename = report.pdfFilename || `querypilot-x-${report.domainId}-${report.periodStart}-to-${report.periodEnd}${suffix}.pdf`;
+
+      // Fast, serverless-safe download from verified in-session PDF cache when available
+      if (!compareWithId) {
+        const cached = pdfCacheRef.current.get(report.id);
+        if (cached) {
+          triggerPdfBlobDownload(base64ToPdfBlob(cached.base64), cached.filename || fallbackFilename);
+          return;
+        }
+      }
+
+      const isCloudDirect = !compareWithId && report.id.startsWith("cloud_") && Boolean(report.pdfStorageKey);
+      const endpoint = isCloudDirect && report.pdfStorageKey
+        ? `/api/storage/download?key=${encodeURIComponent(report.pdfStorageKey)}`
+        : `/api/daily-analysis/reports/${encodeURIComponent(report.id)}/pdf${compareWithId ? `?compareWith=${encodeURIComponent(compareWithId)}` : ""}`;
+      const response = await fetch(endpoint, {
+        method: "GET",
+        cache: "no-store"
+      });
+      if (!response.ok) {
+        let message = "Could not download the PDF.";
+        try {
+          const err = await response.json();
+          if (err?.error) message = err.error;
+        } catch {
+          // ignore non-json body
+        }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      triggerPdfBlobDownload(blob, fallbackFilename);
+    } catch (error) {
+      setPdfDownloadError(error instanceof Error ? error.message : "Could not download the PDF.");
+    } finally {
+      setDownloadingReportId(null);
+    }
+  }
+
+  async function handleCompareArchivedReports(leftId: string, rightId: string) {
+    setComparingArchive(true);
+    setArchiveCompareError(null);
+    try {
+      const response = await fetch("/api/daily-analysis/reports/compare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leftReportId: leftId, rightReportId: rightId })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not compare selected reports.");
+      }
+      setArchiveComparison(data.comparison as ReportArchiveComparisonResult);
+    } catch (error) {
+      setArchiveCompareError(error instanceof Error ? error.message : "Could not compare selected reports.");
+    } finally {
+      setComparingArchive(false);
+    }
+  }
+
+  function handleToggleAlertRead(alertId: string) {
+    setReadAlertIds(prev => {
+      const next = new Set(prev);
+      if (next.has(alertId)) next.delete(alertId);
+      else next.add(alertId);
+      saveReadAlertIds(next);
       return next;
     });
   }
 
-  function toggleAlertRead(alertId: string) {
-    persistAlerts(alerts.map(item => item.id === alertId ? { ...item, isRead: !item.isRead } : item));
+  function handleMarkAllAlertsRead() {
+    setReadAlertIds(prev => {
+      const next = new Set(prev);
+      for (const alert of displayAlerts) next.add(alert.id);
+      saveReadAlertIds(next);
+      return next;
+    });
   }
 
-  function markAllAlertsRead() {
-    persistAlerts(alerts.map(item => ({ ...item, isRead: true })));
-  }
-
-  function clearReadAlerts() {
-    persistAlerts(alerts.filter(item => !item.isRead));
-  }
-
-  function handleSaveAlertRules() {
-    const cleaned = sanitizeAlertRules(draftRules);
-    setAlertRules(cleaned);
-    setDraftRules(cleaned);
-    alertRulesRef.current = cleaned;
-    try { localStorage.setItem(ALERT_RULES_STORAGE_KEY, JSON.stringify(cleaned)); } catch { /* ignore */ }
-    const updatedSettings: AnalysisSettings = { ...settings, notificationEnabled: cleaned.enabled };
-    setSettings(updatedSettings);
-    try { localStorage.setItem("querypilot.dailySettings", JSON.stringify(updatedSettings)); } catch { /* ignore */ }
-    if (report) {
-      if (cleaned.enabled) {
-        const fresh = evaluateReportAlerts(report, cleaned);
-        const currentReportKey = report.generationKey || `${report.reportKind}|${report.periodStart}|${report.periodEnd}`;
-        const otherReportAlerts = alerts.filter(item => item.reportKey !== currentReportKey);
-        persistAlerts(mergeAlerts(otherReportAlerts, fresh, 50));
-      } else {
-        setPdfMessage("Daily alert notifications paused.");
-      }
-    }
-    setRulesOpen(false);
-    if (cleaned.enabled) setPdfMessage("Alert rules saved and applied to the current report.");
-  }
-
-  function downloadCsv(target: AnalysisReport) {
-    setError("");
+  async function handleSaveAlertRules(nextRules: AlertRules) {
+    setSavingAlertRules(true);
     try {
-      const csv = buildReportCsv(target);
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = csvFilename(target);
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      setPdfMessage("CSV export downloaded.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not export CSV.");
-    }
-  }
-
-  async function loadHistory() {
-    try { setHistory(JSON.parse(localStorage.getItem("querypilot.dailyReports") || "[]")); } catch { setHistory([]); }
-  }
-
-  async function loadTables() {
-    const response = await fetch("/api/tables", { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load Supabase tables.");
-    const availableTables = (data.tables || []) as Table[];
-    setTables(availableTables);
-    if (!availableTables.length) {
-      setError("No readable public tables were found in the connected Supabase project.");
-      return;
-    }
-    const saved = localStorage.getItem("querypilot.dailyDataset");
-    let selected: { table?: string; mapping?: Record<string, string> } = {};
-    if (saved) try { selected = JSON.parse(saved); } catch { selected = {}; }
-    const table = availableTables.find(item => item.name === selected.table)
-      || availableTables.find(item => item.name === "daily_sales_orders")
-      || availableTables.find(item => {
-        const detected = detectDatasetColumns(item);
-        return Boolean(detected.orderId && detected.orderDate);
-      })
-      || availableTables[0];
-    if (table) {
-      setSelectedTable(table.name);
-      if (selected.table === table.name && selected.mapping) {
-        const validMapping = Object.fromEntries(
-          Object.entries(selected.mapping).filter(([, col]) => typeof col === "string" && table.columns.includes(col))
-        );
-        setMapping(validMapping);
-      } else {
-        setMapping({});
-      }
-    }
-  }
-
-  function buildPayload(mode: DayMode) {
-    if (mode === "weekly") return { kind: "historical", range: "week" };
-    if (mode === "monthly") return { kind: "historical", range: "month" };
-    if (mode === "manual") return { kind: "historical", range: "custom", start: customStart, end: customEnd };
-    return { comparisonDays: settings.comparisonDays || 30 };
-  }
-
-  async function generate(modeOverride?: DayMode, scheduledAt?: string) {
-    const activeMode = modeOverride || dayMode;
-    if (activeMode === "manual" && (!/^\d{4}-\d{2}-\d{2}$/.test(customStart) || !/^\d{4}-\d{2}-\d{2}$/.test(customEnd) || customStart > customEnd)) {
-      setError("Select a valid start date and end date for Manual mode.");
-      return;
-    }
-    setBusy(true); setError("");
-    try {
-      if (!selectedTable) throw new Error("Select a Supabase table before generating a report.");
-      const dataset = { table: selectedTable, mapping };
-      localStorage.setItem("querypilot.dailyDataset", JSON.stringify(dataset));
-      const payload = { ...buildPayload(activeMode), dataset };
-      const response = await fetch("/api/daily-analysis/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const cleaned = sanitizeAlertRules(nextRules);
+      const response = await fetch("/api/daily-analysis/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          alertRules: cleaned,
+          ...(settings
+            ? {
+                autoReportEnabled: settings.autoReportEnabled,
+                frequency: settings.frequency,
+                scheduledTime: settings.scheduledTime,
+                timezone: settings.timezone,
+                selectedDomain,
+                selectedDataset: selectedDataset || settings.selectedDataset || null
+              }
+            : {})
+        })
+      });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not generate report.");
-      const generatedReport: AnalysisReport = scheduledAt
-        ? { ...data.report, generationKey: `${data.report.generationKey || data.report.reportingDate}|scheduled|${scheduledAt}|${Date.now()}` }
-        : data.report;
-      setReport(generatedReport);
-      evaluateAndRecordAlerts(generatedReport);
-      setHistory(prev => {
-        const nextHistory = [generatedReport, ...prev.filter(item => item.generationKey !== generatedReport.generationKey)].slice(0, 20);
-        try { localStorage.setItem("querypilot.dailyReports", JSON.stringify(nextHistory)); } catch { /* ignore storage quota */ }
-        return nextHistory;
-      });
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not generate report.");
-    } finally { setBusy(false); }
-  }
-
-  function handleDayModeChange(nextMode: DayMode) {
-    setDayMode(nextMode);
-    setError("");
-    if (nextMode !== "manual" && selectedTable && hasRequiredColumns) {
-      void generate(nextMode);
-    }
-  }
-
-  function handleTimeChange(nextTime: string) {
-    setSelectedTime(nextTime);
-    lastAutoRunRef.current = "";
-    const now = currentClockInTimezone(settings.timezone || "Asia/Dhaka");
-    armedScheduleRef.current = nextTime ? { date: now.date, time: nextTime, armedAt: now.time } : null;
-    const updated: AnalysisSettings = { ...settings, scheduledTime: nextTime, dailyReportEnabled: true };
-    setSettings(updated);
-    try { localStorage.setItem("querypilot.dailySettings", JSON.stringify(updated)); } catch { /* ignore */ }
-    setScheduleStatus(nextTime ? `Scheduled at ${nextTime} (${updated.timezone || "Asia/Dhaka"})` : "");
-  }
-
-  async function downloadPdf(target: AnalysisReport) {
-    const busyKey = target.id || -1;
-    setPdfBusyId(busyKey);
-    setPdfMessage("");
-    setError("");
-    try {
-      const downloadResponse = await fetch(`/api/daily-analysis/reports/${target.id || 1}/pdf`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(target) });
-      if (!downloadResponse.ok) throw new Error((await downloadResponse.json()).error || "Could not download the PDF.");
-      const blob = await downloadResponse.blob();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      const filename = `querypilot-x-report-${target.reportKind}-${target.periodStart}-to-${target.periodEnd}.pdf`;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      const generatedAt = new Date().toISOString();
-      setReport(current => current && current.generationKey === target.generationKey ? { ...current, pdfStatus: "generated", pdfFilename: filename, pdfGeneratedAt: generatedAt } : current);
-      setHistory(prev => {
-        const nextHistory = prev.map(item => item.generationKey === target.generationKey ? { ...item, pdfStatus: "generated" as const, pdfFilename: filename, pdfGeneratedAt: generatedAt } : item);
-        try { localStorage.setItem("querypilot.dailyReports", JSON.stringify(nextHistory)); } catch { /* ignore */ }
-        return nextHistory;
-      });
-      setPdfMessage("PDF download completed.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not download the PDF.");
-    } finally {
-      setPdfBusyId(null);
-    }
-  }
-
-  useEffect(() => {
-    const savedSettings = localStorage.getItem("querypilot.dailySettings");
-    if (savedSettings) {
-      try {
-        const parsed = JSON.parse(savedSettings) as AnalysisSettings;
-        setSettings(parsed);
-        if (parsed.scheduledTime) {
-          setSelectedTime(parsed.scheduledTime);
-          setScheduleStatus(`Scheduled at ${parsed.scheduledTime} (${parsed.timezone || "Asia/Dhaka"})`);
+      if (response.ok && data.settings) {
+        setSettings(data.settings as PersistentDailySettings);
+        if (selectedDataset) {
+          await loadIntelligence({
+            domain: selectedDomain,
+            table: selectedDataset,
+            preset: comparisonPreset,
+            overrides: columnOverrides,
+            tz: timezone,
+            rules: cleaned
+          });
         }
-      } catch { /* use defaults */ }
-    }
-    const savedRules = localStorage.getItem(ALERT_RULES_STORAGE_KEY);
-    if (savedRules) {
-      try {
-        const parsedRules = sanitizeAlertRules(JSON.parse(savedRules) as Partial<AlertRules>);
-        setAlertRules(parsedRules);
-        setDraftRules(parsedRules);
-        alertRulesRef.current = parsedRules;
-      } catch { /* use defaults */ }
-    }
-    const savedAlerts = localStorage.getItem(ALERTS_STORAGE_KEY);
-    if (savedAlerts) {
-      try {
-        const parsedAlerts = JSON.parse(savedAlerts) as DailyReportAlert[];
-        if (Array.isArray(parsedAlerts)) setAlerts(parsedAlerts);
-      } catch { /* ignore */ }
-    }
-    void Promise.all([loadTables(), loadHistory()]).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load Supabase data."));
-  }, []);
-
-  const currentTable = useMemo(() => tables.find(table => table.name === selectedTable), [tables, selectedTable]);
-  const autoMapping = useMemo<Partial<DatasetMapping>>(() => currentTable ? detectDatasetColumns(currentTable) : {}, [currentTable]);
-  const hasRequiredColumns = Boolean((mapping.orderId || autoMapping.orderId) && (mapping.orderDate || autoMapping.orderDate));
-  const customManualRangeValid = dayMode !== "manual" || (/^\d{4}-\d{2}-\d{2}$/.test(customStart) && /^\d{4}-\d{2}-\d{2}$/.test(customEnd) && customStart <= customEnd);
-
-  useEffect(() => {
-    if (selectedTable && !report && hasRequiredColumns) void generate("daily");
-  }, [selectedTable, hasRequiredColumns]);
-
-  useEffect(() => {
-    if (!selectedTime || !selectedTable || !hasRequiredColumns) return;
-    const checkSchedule = () => {
-      const now = currentClockInTimezone(settings.timezone || "Asia/Dhaka");
-      const slot = `${now.date}|${selectedTime}`;
-      const isExactMinute = now.time === selectedTime;
-      const passedWhileTabHidden = Boolean(
-        armedScheduleRef.current
-        && armedScheduleRef.current.date === now.date
-        && armedScheduleRef.current.time === selectedTime
-        && armedScheduleRef.current.armedAt <= selectedTime
-        && now.time > selectedTime
-      );
-      if ((isExactMinute || passedWhileTabHidden) && lastAutoRunRef.current !== slot) {
-        lastAutoRunRef.current = slot;
-        armedScheduleRef.current = null;
-        setScheduleStatus(`Auto-generated at ${now.time} (${now.date})`);
-        void generate(undefined, now.time);
       }
-    };
-    checkSchedule();
-    const timer = window.setInterval(checkSchedule, 1000);
-    window.addEventListener("focus", checkSchedule);
-    document.addEventListener("visibilitychange", checkSchedule);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", checkSchedule);
-      document.removeEventListener("visibilitychange", checkSchedule);
-    };
-  }, [selectedTime, selectedTable, hasRequiredColumns, settings.timezone, dayMode, customStart, customEnd, mapping]);
+    } finally {
+      setSavingAlertRules(false);
+    }
+  }
 
-  const comparison = report?.comparisonDailyAverage;
-  const revenueAvailable = !report?.availableMetrics || report.availableMetrics.includes("totalRevenue");
-  const change = useMemo(() => revenueAvailable && report && comparison && comparison.totalRevenue ? ((report.current.totalRevenue - comparison.totalRevenue) / comparison.totalRevenue) * 100 : null, [revenueAvailable, report, comparison]);
-  const unreadAlertsCount = useMemo(() => alerts.filter(item => !item.isRead).length, [alerts]);
-  const filteredAlerts = useMemo(() => {
-    if (alertFilter === "unread") return alerts.filter(item => !item.isRead);
-    if (alertFilter === "issues") return alerts.filter(item => item.severity === "critical" || item.severity === "warning");
-    if (alertFilter === "positive") return alerts.filter(item => item.severity === "positive" || item.severity === "info");
-    return alerts;
-  }, [alerts, alertFilter]);
-  const dailyTrendMaxRevenue = useMemo(() => Math.max(...(report?.dailyPerformance || []).map(day => day.totalRevenue), 1), [report]);
+  return (
+    <div className={styles.shell}>
+      {/* Header */}
+      <header className={styles.topBar}>
+        <div className={styles.topLeft}>
+          <button type="button" className={styles.backLink} onClick={onBack}>
+            <ArrowLeft size={13} /> Back to Smart Dashboard
+          </button>
+          <span className={styles.eyebrow}>REPORT AUTOMATION &amp; LIVE INTELLIGENCE</span>
+          <h1 className={styles.pageTitle}>Smart Data Understanding</h1>
+          <p className={styles.pageSubtitle}>
+            Automated PDF reporting and all 7 live Smart Analysis tools displayed directly in one unified view.
+          </p>
+        </div>
 
-  return <div className="analysis-dashboard">
-    <div className="analysis-toolbar">
-      <button className="back-button" onClick={onBack}>Back to workspace</button>
-      <div className="analysis-toolbar-actions">
-        <span className="connection-status" title="Read-only Supabase connection"><ShieldCheck size={14}/> Read-only Supabase{selectedTable ? ` · ${selectedTable}` : ""}</span>
-        <button className={`secondary-button ${styles.alertButton}`} onClick={() => setAlertsOpen(!alertsOpen)}>
-          {alertRules.enabled ? <Bell size={14}/> : <BellOff size={14}/>} Alerts
-          {unreadAlertsCount > 0 && <span className={styles.unreadBadge}>{unreadAlertsCount}</span>}
-        </button>
-        <button className="secondary-button" onClick={() => setDatasetOpen(!datasetOpen)}><SlidersHorizontal size={14}/> Dataset</button>
-        <button className="secondary-button" disabled={busy || pdfBusyId !== null || !selectedTable || !customManualRangeValid} onClick={() => void generate()}><RefreshCw size={14} className={busy ? "spinning" : ""}/> Refresh</button>
-        {report && <button className="secondary-button" disabled={busy} onClick={() => downloadCsv(report)}><FileSpreadsheet size={14}/> Export CSV</button>}
-        {report && <button className="secondary-button" disabled={busy || pdfBusyId !== null} onClick={() => void downloadPdf(report)}><Download size={14}/>{pdfBusyId === (report.id || -1) ? "Generating PDF..." : "Download PDF"}</button>}
-      </div>
-    </div>
-
-    <div className="section-heading"><div><div className="section-eyebrow">DAILY ANALYSIS & REPORTS</div><h1>Performance at a glance.</h1><p>Completed orders are recognized; other statuses remain visible separately.</p></div></div>
-
-    <div className="report-controls">
-      <label>
-        <CalendarDays size={14}/> Select day
-        <select aria-label="Select day" value={dayMode} onChange={event => handleDayModeChange(event.target.value as DayMode)} disabled={busy || !selectedTable}>
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-          <option value="manual">Manual</option>
-        </select>
-      </label>
-
-      {dayMode === "manual" && <>
-        <input className="days-input" type="date" value={customStart} onChange={event => setCustomStart(event.target.value)} aria-label="Manual start date"/>
-        <input className="days-input" type="date" value={customEnd} onChange={event => setCustomEnd(event.target.value)} aria-label="Manual end date"/>
-        <button className="secondary-button" disabled={busy || !selectedTable || !customManualRangeValid} onClick={() => void generate("manual")}>Apply</button>
-      </>}
-
-      <label>
-        <Clock size={14}/> Select time
-        <input className="settings-input" type="time" aria-label="Select time" value={selectedTime} onChange={event => handleTimeChange(event.target.value)}/>
-      </label>
-      {scheduleStatus && <span className="schedule-badge">{scheduleStatus}</span>}
-    </div>
-
-    {alertsOpen && <section className={`analysis-card ${styles.panel}`}>
-      <div className={styles.panelHeader}>
-        <div className={styles.panelTitle}>
-          {alertRules.enabled ? <Bell size={15}/> : <BellOff size={15}/>}
-          <h2>Daily Alerts & Notifications</h2>
-          <span className={styles.panelSubtitle}>
-            {alertRules.enabled
-              ? unreadAlertsCount > 0 ? `${unreadAlertsCount} unread` : "All caught up"
-              : "Paused"}
+        <div className={styles.topActions}>
+          <span className={styles.freshnessChip} title="Analysis refreshes on dataset changes and manual refresh (on-demand)">
+            <Clock size={13} />
+            {lastRefreshedAt
+              ? `Last analyzed: ${formatShortTimestamp(lastRefreshedAt, timezone)}`
+              : loadingIntelligence
+                ? "Analyzing dataset..."
+                : "On-demand analysis"}
           </span>
         </div>
-        <div className={styles.panelActions}>
-          <button className="secondary-button" onClick={() => { setDraftRules(alertRules); setRulesOpen(!rulesOpen); }}>
-            <Settings2 size={13}/> Alert rules
-          </button>
-          {unreadAlertsCount > 0 && (
-            <button className="secondary-button" onClick={markAllAlertsRead}>
-              <CheckCheck size={13}/> Mark all read
-            </button>
-          )}
-          {alerts.some(item => item.isRead) && (
-            <button className="secondary-button" onClick={clearReadAlerts}>
-              <Trash2 size={13}/> Clear read
-            </button>
-          )}
-        </div>
-      </div>
+      </header>
 
-      {rulesOpen && <div className={styles.rulesBox}>
-        <div className={styles.rulesHeader}>
-          <strong>KPI Alert Thresholds</strong>
-          <label className={styles.ruleCheckbox}>
-            <input
-              type="checkbox"
-              checked={draftRules.enabled}
-              onChange={event => setDraftRules({ ...draftRules, enabled: event.target.checked })}
-            />
-            Enable automatic KPI alerts
-          </label>
+      {/* Global errors */}
+      {profileError && (
+        <div className={styles.errorBanner} role="alert">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <AlertCircle size={15} /> {profileError}
+          </span>
+          <button type="button" className={styles.ghostBtn} onClick={() => setProfileError(null)}>Dismiss</button>
         </div>
-        <div className={styles.rulesGrid}>
-          <label className={styles.ruleField}>
-            Revenue drop warning (%)
-            <input
-              className={styles.ruleInput}
-              type="number"
-              min={1}
-              max={100}
-              value={draftRules.revenueDropPercent}
-              onChange={event => setDraftRules({ ...draftRules, revenueDropPercent: Number(event.target.value) })}
-            />
-          </label>
-          <label className={styles.ruleField}>
-            Revenue surge highlight (%)
-            <input
-              className={styles.ruleInput}
-              type="number"
-              min={1}
-              max={500}
-              value={draftRules.revenueGrowthPercent}
-              onChange={event => setDraftRules({ ...draftRules, revenueGrowthPercent: Number(event.target.value) })}
-            />
-          </label>
-          <label className={styles.ruleField}>
-            Min profit margin (%)
-            <input
-              className={styles.ruleInput}
-              type="number"
-              min={0}
-              max={100}
-              value={draftRules.minProfitMarginPercent}
-              onChange={event => setDraftRules({ ...draftRules, minProfitMarginPercent: Number(event.target.value) })}
-            />
-          </label>
-          <label className={styles.ruleField}>
-            Max cancel / return rate (%)
-            <input
-              className={styles.ruleInput}
-              type="number"
-              min={1}
-              max={100}
-              value={draftRules.maxCancellationRatePercent}
-              onChange={event => setDraftRules({ ...draftRules, maxCancellationRatePercent: Number(event.target.value) })}
-            />
-          </label>
-          <label className={styles.ruleField}>
-            Min customer rating (1–5)
-            <input
-              className={styles.ruleInput}
-              type="number"
-              min={1}
-              max={5}
-              step={0.1}
-              value={draftRules.minCustomerRating}
-              onChange={event => setDraftRules({ ...draftRules, minCustomerRating: Number(event.target.value) })}
-            />
-          </label>
+      )}
+      {pdfDownloadError && (
+        <div className={styles.errorBanner} role="alert">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <AlertCircle size={15} /> {pdfDownloadError}
+          </span>
+          <button type="button" className={styles.ghostBtn} onClick={() => setPdfDownloadError(null)}>Dismiss</button>
         </div>
-        <div className={styles.ruleToggles}>
-          <label className={styles.ruleCheckbox}>
-            <input
-              type="checkbox"
-              checked={draftRules.alertOnZeroRevenue}
-              onChange={event => setDraftRules({ ...draftRules, alertOnZeroRevenue: event.target.checked })}
-            />
-            Alert on zero-sales periods
-          </label>
-          <label className={styles.ruleCheckbox}>
-            <input
-              type="checkbox"
-              checked={draftRules.highlightTopPerformer}
-              onChange={event => setDraftRules({ ...draftRules, highlightTopPerformer: event.target.checked })}
-            />
-            Highlight top performing product
-          </label>
-        </div>
-        <div className={styles.rulesFooter}>
-          <button className="secondary-button" onClick={() => setRulesOpen(false)}>Cancel</button>
-          <button className="secondary-button" onClick={handleSaveAlertRules}>Save &amp; apply</button>
-        </div>
-      </div>}
+      )}
 
-      <div className={styles.filterBar}>
-        {([
-          ["all", `All (${alerts.length})`],
-          ["unread", `Unread (${unreadAlertsCount})`],
-          ["issues", "Warnings & Critical"],
-          ["positive", "Highlights"]
-        ] as Array<[AlertFilter, string]>).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={`${styles.filterChip} ${alertFilter === value ? styles.filterChipActive : ""}`}
-            onClick={() => setAlertFilter(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {/* Dynamic Business Domain, Dataset & Automatic Column Understanding Bar */}
+      <DomainDatasetBar
+        selectedDomain={selectedDomain}
+        selectedDataset={selectedDataset}
+        profile={profile}
+        availableTables={availableTables}
+        understanding={currentUnderstanding}
+        columnOverrides={columnOverrides}
+        loadingProfile={loadingProfile}
+        loadingAnalysis={loadingIntelligence}
+        onDomainChange={domain => void handleDomainChange(domain)}
+        onDatasetChange={table => void handleDatasetChange(table)}
+        onOverrideChange={(role, columnName) => {
+          setColumnOverrides(prev => {
+            const next = { ...prev };
+            if (!columnName) delete next[role];
+            else next[role] = columnName;
+            return next;
+          });
+        }}
+        onClearOverrides={() => {
+          setColumnOverrides({});
+          if (selectedDataset) {
+            void loadIntelligence({
+              domain: selectedDomain,
+              table: selectedDataset,
+              preset: comparisonPreset,
+              overrides: {},
+              tz: timezone,
+              rules: alertRules
+            });
+          }
+        }}
+        onApplyOverrides={() => {
+          if (!selectedDataset) return;
+          void loadIntelligence({
+            domain: selectedDomain,
+            table: selectedDataset,
+            preset: comparisonPreset,
+            overrides: columnOverrides,
+            tz: timezone,
+            rules: alertRules
+          });
+        }}
+        onRefreshAll={() => void handleRefreshAll()}
+      />
 
-      {filteredAlerts.length ? <div className={styles.alertList}>
-        {filteredAlerts.slice(0, 10).map(alert => (
-          <div
-            key={alert.id}
-            className={`${styles.alertItem} ${alertSeverityClass(alert.severity)} ${alert.isRead ? styles.alertRead : styles.alertUnread}`}
-          >
-            <div className={styles.alertBody}>
-              <AlertSeverityIcon severity={alert.severity}/>
-              <div className={styles.alertContent}>
-                <div className={styles.alertTopLine}>
-                  <strong>{alert.title}</strong>
-                  <span className={styles.metricPill}>{alert.metricLabel}: {alert.metricValue}</span>
-                </div>
-                <p className={styles.alertMessage}>{alert.message}</p>
-                <div className={styles.alertMeta}>
-                  Period: {alert.periodLabel} · {new Date(alert.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                </div>
-              </div>
-            </div>
-            <button type="button" className={styles.alertAction} onClick={() => toggleAlertRead(alert.id)}>
-              {alert.isRead ? "Mark unread" : "Mark read"}
-            </button>
-          </div>
-        ))}
-      </div> : <p className="analysis-empty">
-        {alerts.length ? "No alerts match this filter." : "Alerts will appear here automatically after a report is generated."}
-      </p>}
-    </section>}
+      {/* Report Automation & Integrated PDF Generator */}
+      <DailyReportPanel
+        settings={settings}
+        selectedDataset={selectedDataset}
+        storageStatus={storageStatus}
+        scheduleSummary={scheduleSummary}
+        latestStoredReport={archivedReports[0] || scheduleSummary?.latestAutomaticReport || null}
+        earliestAvailableDate={currentTableProfile?.freshness.earliestDate?.slice(0, 10) || null}
+        latestAvailableDate={currentTableProfile?.freshness.latestDate?.slice(0, 10) || null}
+        defaultComparisonPreset={comparisonPreset}
+        loadingSettings={loadingSettings}
+        savingSchedule={savingSchedule}
+        recipientEmail={recipientEmail}
+        emailServiceConfigured={emailServiceConfigured}
+        savingEmail={savingEmail}
+        generatingPdf={generatingPdf}
+        pdfGenerateError={pdfGenerateError}
+        pdfGenerateNotice={pdfGenerateNotice}
+        downloadingReportId={downloadingReportId}
+        saveFeedback={saveFeedback}
+        onSaveSchedule={handleSaveSchedule}
+        onSaveRecipientEmail={handleSaveRecipientEmail}
+        onGeneratePdf={handleGeneratePdf}
+        onDownloadPdf={report => handleDownloadPdf(report)}
+      />
 
-    {(datasetOpen || (selectedTable && !hasRequiredColumns)) && <section className="analysis-card settings-card">
-      <div className="card-title"><h2>Supabase dataset & column mapping</h2><span>Read-only table selection</span></div>
-      <div className="report-controls">
-        <label>Supabase table <select value={selectedTable} onChange={event => { setSelectedTable(event.target.value); setMapping({}); setError(""); setReport(null); }}><option value="">Select a table</option>{tables.map(table => <option key={table.name} value={table.name}>{table.name}</option>)}</select></label>
-        {mappingFields.map(([key, label]) => selectedTable && (
-          <label key={key}>{label} <select value={mapping[key] || ""} onChange={event => setMapping({ ...mapping, [key]: event.target.value })}>
-            <option value="">{autoMapping[key] ? `Auto (${autoMapping[key]})` : "Automatic / unavailable"}</option>
-            {currentTable?.columns.map(column => <option key={column} value={column}>{column}</option>)}
-          </select></label>
-        ))}
-        <button className="secondary-button" disabled={busy || !selectedTable || !hasRequiredColumns} onClick={() => { setDatasetOpen(false); void generate(); }}>Apply dataset</button>
-      </div>
-    </section>}
-
-    {selectedTable && !hasRequiredColumns && !error && <div className="analysis-empty-panel">Select the <strong>Order ID</strong> and <strong>Order date</strong> columns above, then click <strong>Apply dataset</strong>.</div>}
-    {error && <div className="analysis-error">{error}</div>}
-    {pdfMessage && <div className="pdf-status">{pdfMessage}</div>}
-    {!report && !error && hasRequiredColumns && <div className="analysis-empty-panel">Loading read-only Supabase records...</div>}
-    {report && <>
-      <div className="report-meta">
-        <CalendarDays size={15}/> Reporting date: <strong>{report.reportingDate}</strong>
-        <span>Period: {report.periodStart} to {report.periodEnd}</span>
-        {report.comparisonStart && <span>Comparison: {report.comparisonStart} to {report.comparisonEnd} ({report.comparisonDays} days)</span>}
-        <span><Database size={13}/> Table: <strong>{report.dataset?.table || selectedTable}</strong></span>
-      </div>
-      <div className="analysis-stat-grid">{([
-        ["Revenue", "totalRevenue", money(report.current.totalRevenue), DollarSign],
-        ["Orders", "totalOrders", number(report.current.totalOrders), BarChart3],
-        ["Units sold", "totalUnitsSold", number(report.current.totalUnitsSold), Activity],
-        ["Product lines", "totalProductLines", number(report.current.totalProductLines), BarChart3],
-        ["Gross profit", "grossProfit", money(report.current.grossProfit), TrendingUp],
-        ["Profit margin", "grossProfitMargin", `${number(report.current.grossProfitMargin)}%`, TrendingUp],
-        ["Discounts", "totalDiscounts", money(report.current.totalDiscounts), DollarSign],
-        ["Avg. order value", "averageOrderValue", money(report.current.averageOrderValue), DollarSign],
-        ["Avg. rating", "averageCustomerRating", report.current.averageCustomerRating === null ? "—" : number(report.current.averageCustomerRating), Star]
-      ] as Array<[string, string, string, LucideIcon]>).map(([label, key, value, Icon]) => <div className="analysis-stat" key={label}><Icon size={16}/><span>{label}</span><strong>{displayMetric(report, key, value)}</strong></div>)}</div>
-      {report.availableMetrics && report.availableMetrics.length < 9 && <div className="analysis-empty">Some KPIs are unavailable because the selected Supabase table does not provide those columns.</div>}
-      {change !== null && <div className={"comparison-note " + (change >= 0 ? "positive" : "negative")}>{change >= 0 ? "Growth" : "Decline"} of {Math.abs(change).toFixed(1)}% revenue versus the comparison daily average.</div>}
-      <div className="analysis-grid"><section className="analysis-card"><h2>Order status distribution</h2>{Object.entries(report.current.statusDistribution).map(([label, value]) => <div className="status-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}</section></div>
-      {report.dailyPerformance.length > 1 && <section className="analysis-card" style={{ marginBottom: 16 }}>
-        <h2>Daily performance breakdown ({report.dailyPerformance.length} days)</h2>
-        <div className={styles.trendTableWrap}>
-          <table className={styles.trendTable}>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Revenue trend</th>
-                <th className={styles.numericCell}>Revenue</th>
-                <th className={styles.numericCell}>Orders</th>
-                <th className={styles.numericCell}>Units</th>
-                <th className={styles.numericCell}>Gross profit</th>
-                <th className={styles.numericCell}>Margin</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.dailyPerformance.map(day => (
-                <tr key={day.date}>
-                  <td>{day.date}</td>
-                  <td>
-                    <div className={styles.trendBarTrack}>
-                      <div className={styles.trendBarFill} style={{ width: `${revenueAvailable && day.totalRevenue > 0 ? Math.max((day.totalRevenue / dailyTrendMaxRevenue) * 100, 3) : 0}%` }}/>
-                    </div>
-                  </td>
-                  <td className={styles.numericCell}>{displayMetric(report, "totalRevenue", money(day.totalRevenue))}</td>
-                  <td className={styles.numericCell}>{displayMetric(report, "totalOrders", number(day.totalOrders))}</td>
-                  <td className={styles.numericCell}>{displayMetric(report, "totalUnitsSold", number(day.totalUnitsSold))}</td>
-                  <td className={styles.numericCell}>{displayMetric(report, "grossProfit", money(day.grossProfit))}</td>
-                  <td className={styles.numericCell}>{displayMetric(report, "grossProfitMargin", `${number(day.grossProfitMargin)}%`)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>}
-      <div className="analysis-grid"><MiniBars title="Product performance" items={report.productPerformance} valueKey="revenue"/><MiniBars title="Category performance" items={report.categoryPerformance} valueKey="revenue"/><MiniBars title="Region performance" items={report.regionPerformance} valueKey="revenue"/><MiniBars title="Gender performance" items={report.genderPerformance} valueKey="orders"/></div>
-      <section className="analysis-card history-card"><h2>Report history</h2>{history.length ? history.map((item, index) => <div className="history-entry" key={item.generationKey || item.id || index}><button onClick={() => setReport(item)}><span>{item.reportKind} · {item.reportingDate}{item.dataset?.table ? ` (${item.dataset.table})` : ""}{item.generationKey?.includes("|scheduled|") ? " · Scheduled" : ""}</span><small>{item.periodStart} to {item.periodEnd} · {new Date(item.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {item.status} · PDF: {item.pdfStatus === "generated" ? "ready" : item.pdfStatus === "failed" ? "failed" : "not generated"}</small></button><button className="history-download" disabled={pdfBusyId !== null} onClick={() => void downloadPdf(item)}><Download size={13}/>{pdfBusyId === (item.id || -1) ? "Generating..." : item.pdfStatus === "generated" ? "PDF" : "Generate PDF"}</button></div>) : <p className="analysis-empty">No generated reports yet.</p>}</section>
-    </>}
-  </div>;
+      {/* All 7 Daily Analysis Tools rendered directly as expanded cards */}
+      <DailyToolsSection
+        intelligence={intelligence}
+        loadingIntelligence={loadingIntelligence}
+        intelligenceError={intelligenceError}
+        comparisonPreset={comparisonPreset}
+        onComparisonPresetChange={preset => void handleComparisonPresetChange(preset)}
+        manualPeriodStart={manualPeriodStart}
+        manualPeriodEnd={manualPeriodEnd}
+        earliestAvailableDate={currentTableProfile?.freshness.earliestDate?.slice(0, 10) || null}
+        latestAvailableDate={currentTableProfile?.freshness.latestDate?.slice(0, 10) || null}
+        onApplyManualPeriod={(start, end) => void handleApplyManualPeriod(start, end)}
+        onClearManualPeriod={() => void handleClearManualPeriod()}
+        alerts={displayAlerts}
+        alertRules={alertRules}
+        savingAlertRules={savingAlertRules}
+        onToggleAlertRead={handleToggleAlertRead}
+        onMarkAllAlertsRead={handleMarkAllAlertsRead}
+        onSaveAlertRules={handleSaveAlertRules}
+        archivedReports={archivedReports}
+        loadingArchive={loadingArchive}
+        archiveComparison={archiveComparison}
+        comparingArchive={comparingArchive}
+        archiveCompareError={archiveCompareError}
+        downloadingReportId={downloadingReportId}
+        timezone={timezone}
+        onCompareArchivedReports={handleCompareArchivedReports}
+        onDownloadReportPdf={handleDownloadPdf}
+      />
+    </div>
+  );
 }

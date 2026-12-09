@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, LockKeyhole, LogOut, ShieldCheck, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, ChevronRight, FolderGit2, LockKeyhole, LogOut, Menu, ShieldCheck, ShieldAlert, User, X } from "lucide-react";
 import type { Table } from "@features/smart_data_analysis_and_visualization/components/DatasetsPanel";
 import DailyAnalysisDashboard from "@features/daily_data_analysis_and_notification/components/DailyAnalysisDashboard";
 import FraudDetectionDashboard from "@features/fraud_detection_and_notification/components/FraudDetectionDashboard";
+import ProfileSettingsPanel from "@features/fraud_detection_and_notification/components/ProfileSettingsPanel";
 import SmartWorkspace from "@features/smart_data_analysis_and_visualization/components/SmartWorkspace";
 import LandingPage from "@/components/LandingPage";
 
@@ -20,7 +21,7 @@ type Session = {
   mode: "oauth" | "postgres" | null;
 };
 
-type Screen = "home" | "setup" | "dashboard" | "daily-analysis" | "fraud-detection";
+type Screen = "home" | "setup" | "dashboard" | "daily-analysis" | "fraud-detection" | "profile";
 
 function SupabaseMark({ size = 22 }: { size?: number }) {
   return (
@@ -39,6 +40,21 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [loadingTables, setLoadingTables] = useState(false);
   const [error, setError] = useState("");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const activeScreenTitle =
+    screen === "dashboard"
+      ? "Smart Dashboard & Analysis"
+      : screen === "daily-analysis"
+      ? "Smart Data Understanding"
+      : screen === "fraud-detection"
+      ? "Fraud Detection & Live Logs"
+      : "Profile & Email Alerts";
+
+  function navigateToScreen(next: Screen) {
+    setScreen(next);
+    setMobileNavOpen(false);
+  }
 
   async function loadSession() {
     const response = await fetch("/api/session", { cache: "no-store" });
@@ -126,14 +142,37 @@ export default function Home() {
 
   return (
     <div className={"app" + (screen === "home" || screen === "setup" ? " auth-app" : "")}>
-      {(screen === "home" || screen === "setup") && <header className="top-brand"><img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={36} height={36}/><span>Query<strong>Pilot</strong></span></header>}
+      {(screen === "home" || screen === "setup") && (
+        <header className="front-nav">
+          <div className="front-nav-inner">
+            <a href="#top" className="front-brand" onClick={(e) => { e.preventDefault(); setScreen("home"); }}>
+              <img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={34} height={34}/>
+              <span>Query<strong>Pilot</strong></span>
+            </a>
+            <nav className="front-nav-links" aria-label="Primary">
+              <a href="#features">Platform</a>
+              <a href="#ask-ai">Ask AI</a>
+              <a href="#workflow">Workflow</a>
+            </nav>
+            <div className="front-nav-actions">
+              <button type="button" className="front-nav-cta" onClick={beginSetup}>
+                {screen === "setup" ? "Supabase Setup" : "Connect Workspace"} <ArrowRight size={14}/>
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
 
       {!session && <div className="loading-screen"><img className="loading-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={54} height={54}/><p>Loading QueryPilot...</p></div>}
 
       {session && (screen === "home" || screen === "setup") && (
-        <main className="welcome login-landing" aria-label="QueryPilot sign in">
+        <main id="top" className="welcome login-landing" aria-label="QueryPilot sign in">
           <section className="login-media" aria-label="QueryPilot introduction">
             <div className="login-video-wrap">
+              <div className="login-video-chrome" aria-hidden="true">
+                <div className="login-chrome-dots"><span /><span /><span /></div>
+                <span className="login-chrome-pill">LIVE INTELLIGENCE ENGINE</span>
+              </div>
               <video
                 className="login-video"
                 src="https://d2ol7oe51mr4n9.cloudfront.net/user_3MAuXQv43Z5PqLIskwD8gbspT5a/af68d7c1-e581-4c94-af9e-e9141fc27d57.mp4"
@@ -146,7 +185,7 @@ export default function Home() {
                 aria-label="QueryPilot motion graphic"
               />
             </div>
-            <div className="login-media-caption"><span className="login-media-dot" /> A clearer view of your business data</div>
+            <div className="login-media-caption"><span className="login-media-dot" /> Real-time SQL analytics, daily intelligence &amp; fraud audit</div>
           </section>
 
           <section className="login-content" aria-live="polite">
@@ -228,27 +267,162 @@ export default function Home() {
 
       {session && screen === "home" && <LandingPage onStart={beginSetup} />}
 
-      {session && (screen === "dashboard" || screen === "daily-analysis" || screen === "fraud-detection") && (
-        <div className="workspace">
-          <header className="workspace-header">
-            <div className="brand-inline"><img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={36} height={36}/>Query<strong>Pilot</strong></div>
-            <nav className="header-modules" aria-label="Workspace modules">
-              <span className="header-workspace-label">WORKSPACE</span>
-              <button type="button" className={"header-module " + (screen === "dashboard" ? "selected" : "")} aria-current={screen === "dashboard" ? "page" : undefined} onClick={() => setScreen("dashboard")}><BarChart3 size={16}/> Smart Dashboard and Analysis</button>
-              <button type="button" className={"header-module " + (screen === "daily-analysis" ? "selected" : "")} aria-current={screen === "daily-analysis" ? "page" : undefined} onClick={() => setScreen("daily-analysis")}><Bell size={16}/> Daily analysis</button>
-              <button type="button" className={"header-module " + (screen === "fraud-detection" ? "selected" : "")} aria-current={screen === "fraud-detection" ? "page" : undefined} onClick={() => setScreen("fraud-detection")}><ShieldAlert size={16}/> Fraud detection</button>
-            </nav>
-            <div className="header-actions"><span className="connection-status"><i/>{session.projectName || "Supabase project"}</span>
-              <button className="small-button" onClick={() => { setScreen("setup"); }}>Switch</button>
-              <button className="icon-button" title="Disconnect" aria-label="Disconnect" disabled={busy} onClick={disconnect}><LogOut size={18}/></button>
+      {session && (screen === "dashboard" || screen === "daily-analysis" || screen === "fraud-detection" || screen === "profile") && (
+        <div className="workspace qp-enterprise-shell">
+          {mobileNavOpen && (
+            <div
+              className="qp-sidebar-backdrop"
+              onClick={() => setMobileNavOpen(false)}
+              aria-hidden="true"
+            />
+          )}
+
+          <aside className={"qp-sidebar " + (mobileNavOpen ? "open" : "")} aria-label="Primary workspace navigation">
+            <div className="qp-sidebar-top">
+              <div className="qp-sidebar-brand">
+                <img className="brand-logo" src="/querypilot-logo.svg" alt="QueryPilot logo" width={30} height={30}/>
+                <span>Query<strong>Pilot</strong></span>
+              </div>
+              <button
+                type="button"
+                className="qp-sidebar-close"
+                aria-label="Close navigation menu"
+                onClick={() => setMobileNavOpen(false)}
+              >
+                <X size={16}/>
+              </button>
             </div>
-          </header>
-          <div className="workspace-body">
-            <main className="main-panel smart-main" style={{display:screen === "dashboard" ? undefined : "none"}}>
-              <SmartWorkspace tables={tables} loading={loadingTables} onRefresh={() => void loadTables()} projectName={session.projectName || "Supabase project"} projectRef={session.projectRef || "connected-project"} aiEnabled={session.aiEnabled}/>
-            </main>
-            {screen === "daily-analysis" && <main className="main-panel"><DailyAnalysisDashboard onBack={() => setScreen("dashboard")}/></main>}
-            {screen === "fraud-detection" && <main className="main-panel"><FraudDetectionDashboard/></main>}
+
+            <div className="qp-sidebar-project">
+              <span className="qp-sidebar-project-dot" />
+              <div className="qp-sidebar-project-meta">
+                <small>CONNECTED PROJECT</small>
+                <strong>{session.projectName || "Supabase project"}</strong>
+              </div>
+            </div>
+
+            <nav className="qp-sidebar-nav" aria-label="Workspace modules">
+              <div className="qp-nav-group">
+                <span className="qp-nav-label">INTELLIGENCE</span>
+                <button
+                  type="button"
+                  className={"qp-nav-item " + (screen === "dashboard" ? "active" : "")}
+                  aria-current={screen === "dashboard" ? "page" : undefined}
+                  onClick={() => navigateToScreen("dashboard")}
+                >
+                  <BarChart3 size={16}/>
+                  <span>Smart Dashboard &amp; Analysis</span>
+                </button>
+                <button
+                  type="button"
+                  className={"qp-nav-item " + (screen === "daily-analysis" ? "active" : "")}
+                  aria-current={screen === "daily-analysis" ? "page" : undefined}
+                  onClick={() => navigateToScreen("daily-analysis")}
+                >
+                  <Bell size={16}/>
+                  <span>Smart Data Understanding</span>
+                </button>
+              </div>
+
+              <div className="qp-nav-group">
+                <span className="qp-nav-label">SECURITY &amp; AUDIT</span>
+                <button
+                  type="button"
+                  className={"qp-nav-item " + (screen === "fraud-detection" ? "active" : "")}
+                  aria-current={screen === "fraud-detection" ? "page" : undefined}
+                  onClick={() => navigateToScreen("fraud-detection")}
+                >
+                  <ShieldAlert size={16}/>
+                  <span>Fraud Detection</span>
+                </button>
+              </div>
+
+              <div className="qp-nav-group">
+                <span className="qp-nav-label">SETTINGS</span>
+                <button
+                  type="button"
+                  className={"qp-nav-item " + (screen === "profile" ? "active" : "")}
+                  aria-current={screen === "profile" ? "page" : undefined}
+                  onClick={() => navigateToScreen("profile")}
+                >
+                  <User size={16}/>
+                  <span>Profile &amp; Email Alerts</span>
+                </button>
+              </div>
+            </nav>
+
+            <div className="qp-sidebar-footer">
+              <button type="button" className="qp-sidebar-action" onClick={() => navigateToScreen("setup")}>
+                <FolderGit2 size={15}/>
+                <span>Switch Project</span>
+              </button>
+              <button type="button" className="qp-sidebar-action danger" disabled={busy} onClick={disconnect}>
+                <LogOut size={15}/>
+                <span>Disconnect</span>
+              </button>
+            </div>
+          </aside>
+
+          <div className="qp-main-column">
+            <header className="qp-topbar">
+              <div className="qp-topbar-left">
+                <button
+                  type="button"
+                  className="qp-mobile-menu-btn"
+                  aria-label="Open navigation menu"
+                  onClick={() => setMobileNavOpen(true)}
+                >
+                  <Menu size={18}/>
+                </button>
+                <div className="qp-breadcrumb" aria-label="Breadcrumb">
+                  <span>QueryPilot</span>
+                  <ChevronRight size={14}/>
+                  <strong>{activeScreenTitle}</strong>
+                </div>
+              </div>
+
+              <div className="qp-topbar-right">
+                <span className="qp-topbar-status">
+                  <i/>
+                  <span>{session.projectName || "Supabase project"}</span>
+                </span>
+                <button
+                  type="button"
+                  className={"qp-topbar-btn " + (screen === "profile" ? "active" : "")}
+                  onClick={() => navigateToScreen("profile")}
+                  title="Profile & Notification Settings"
+                >
+                  <User size={14}/>
+                  <span>Profile</span>
+                </button>
+                <button
+                  type="button"
+                  className="qp-topbar-btn"
+                  onClick={() => navigateToScreen("setup")}
+                >
+                  Switch
+                </button>
+                <button
+                  type="button"
+                  className="qp-topbar-icon-btn"
+                  title="Disconnect"
+                  aria-label="Disconnect"
+                  disabled={busy}
+                  onClick={disconnect}
+                >
+                  <LogOut size={15}/>
+                </button>
+              </div>
+            </header>
+
+            <div className="workspace-body">
+              <main className="main-panel smart-main" style={{display:screen === "dashboard" ? undefined : "none"}}>
+                <SmartWorkspace tables={tables} loading={loadingTables} onRefresh={() => void loadTables()} projectName={session.projectName || "Supabase project"} projectRef={session.projectRef || "connected-project"} aiEnabled={session.aiEnabled}/>
+              </main>
+              {screen === "daily-analysis" && <main className="main-panel"><DailyAnalysisDashboard onBack={() => navigateToScreen("dashboard")}/></main>}
+              {screen === "fraud-detection" && <main className="main-panel"><FraudDetectionDashboard/></main>}
+              {screen === "profile" && <main className="main-panel"><ProfileSettingsPanel onBack={() => navigateToScreen("dashboard")} onNavigate={(s) => navigateToScreen(s as Screen)}/></main>}
+            </div>
           </div>
         </div>
       )}

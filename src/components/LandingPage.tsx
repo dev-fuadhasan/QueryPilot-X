@@ -38,7 +38,7 @@ export default function LandingPage({ onStart }: LandingPageProps) {
 
   return (
     <div className="qp-site-landing">
-      <section className="qp-land-section qp-land-overview" aria-labelledby="qp-land-heading">
+      <section id="features" className="qp-land-section qp-land-overview" aria-labelledby="qp-land-heading">
         <div className="qp-land-heading-block">
           <span className="qp-land-eyebrow"><span className="qp-land-eyebrow-line" /> BUILT FOR CLEARER DECISIONS</span>
           <h2 id="qp-land-heading">One workspace.<br /><span>Every important perspective.</span></h2>
@@ -67,7 +67,7 @@ export default function LandingPage({ onStart }: LandingPageProps) {
         </div>
       </section>
 
-      <section className="qp-land-section qp-land-ai" aria-labelledby="qp-land-ai-heading">
+      <section id="ask-ai" className="qp-land-section qp-land-ai" aria-labelledby="qp-land-ai-heading">
         <div className="qp-land-ai-copy">
           <span className="qp-land-eyebrow"><span className="qp-land-eyebrow-line" /> ASK AI</span>
           <h2 id="qp-land-ai-heading">Ask the question.<br /><span>Explore the evidence.</span></h2>
@@ -83,7 +83,7 @@ export default function LandingPage({ onStart }: LandingPageProps) {
         </div>
       </section>
 
-      <section className="qp-land-section qp-land-process" aria-labelledby="qp-land-process-heading">
+      <section id="workflow" className="qp-land-section qp-land-process" aria-labelledby="qp-land-process-heading">
         <div className="qp-land-process-intro">
           <span className="qp-land-eyebrow"><span className="qp-land-eyebrow-line" /> HOW IT WORKS</span>
           <h2 id="qp-land-process-heading">From connection to clarity.</h2>
